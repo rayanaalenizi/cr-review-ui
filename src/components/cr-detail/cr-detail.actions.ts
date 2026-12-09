@@ -1,3 +1,7 @@
+import { CrDetail, ReqUser } from '../../models/cr.models';
+import { canActOnCr } from '../../common/permissions';
+import { statusLabel } from '../../common/status';
+
 /** The decisions a reviewer can take on a change request. */
 export type ActionKind = 'approve' | 'reject';
 
@@ -25,6 +29,19 @@ export function actionErrorMessage(kind: ActionKind, err: unknown): string {
 /** "Change request approved." */
 export function actionSuccessMessage(kind: ActionKind): string {
 	return `Change request ${DONE[kind]}.`;
+}
+
+/**
+ * Why `user` cannot approve or reject `cr`, as one line for the UI; null when they can.
+ * This is the single source of truth for "may act": the component's canApprove/canReject use it too.
+ * Permission is checked first: a viewer is told about their access, not about a status they cannot change.
+ */
+export function actionUnavailableReason(user: ReqUser | null | undefined, cr: CrDetail): string | null {
+	if (!canActOnCr(user, cr)) return 'You have view-only access to this change request.';
+	if (cr.status !== 'PENDING_APPROVAL') {
+		return `Only change requests pending approval can be approved or rejected. This one is ${statusLabel(cr.status)}.`;
+	}
+	return null;
 }
 
 /** Longest rejection reason we accept, in characters. */

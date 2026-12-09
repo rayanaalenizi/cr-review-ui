@@ -573,3 +573,39 @@ describe('CrDetailComponent rejection reason', () => {
 		expect(fixture.componentInstance.reasonError).toBeNull();
 	});
 });
+
+describe('CrDetailComponent reason when actions are unavailable', () => {
+	const approveBtn = (fixture: ComponentFixture<CrDetailComponent>): HTMLButtonElement =>
+		fixture.nativeElement.querySelector('.cr-actions__approve');
+	const reason = (fixture: ComponentFixture<CrDetailComponent>): HTMLElement | null =>
+		fixture.nativeElement.querySelector('.cr-actions__unavailable');
+	const text = (node: Element | null | undefined): string => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+	it('tells a read-only viewer they have view-only access, linked to the disabled Approve', async () => {
+		const fixture = await render(users.viewer, 'CR-1');
+		expect(approveBtn(fixture).disabled).toBe(true);
+		expect(text(reason(fixture))).toBe('You have view-only access to this change request.');
+		expect(approveBtn(fixture).getAttribute('aria-describedby')).toBe('cr-actions-unavailable');
+		expect(reason(fixture)?.id).toBe('cr-actions-unavailable');
+	});
+
+	it('names the status when an approver opens a CR that is not pending approval', async () => {
+		const applied = await render(users.approver, 'CR-2');
+		expect(text(reason(applied))).toBe('Only change requests pending approval can be approved or rejected. This one is Applied.');
+		expect(approveBtn(applied).getAttribute('aria-describedby')).toBe('cr-actions-unavailable');
+	});
+
+	it('shows no reason and no aria-describedby when the approver can act', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		expect(reason(fixture)).toBeNull();
+		expect(approveBtn(fixture).getAttribute('aria-describedby')).toBeNull();
+	});
+
+	it('explains the new status after a successful approve', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		approveBtn(fixture).click();
+		await flush();
+		fixture.detectChanges();
+		expect(text(reason(fixture))).toBe('Only change requests pending approval can be approved or rejected. This one is Approved.');
+	});
+});

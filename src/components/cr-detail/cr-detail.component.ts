@@ -6,7 +6,6 @@ import { SessionService } from '../../session/session.service';
 import { CrDetail, ReqUser } from '../../models/cr.models';
 import { idle, loading, ViewState } from '../../common/view-state';
 import { formatMoney, formatSignedMoney } from '../../common/money.util';
-import { canActOnCr } from '../../common/permissions';
 import { notBlankValidator } from '../../common/validators';
 import { statusLabel } from '../../common/status';
 import { buildDetailView, CrDetailView, DiffRowView, TimelineItemView } from './cr-detail.view';
@@ -19,6 +18,7 @@ import {
 	IDLE_ACTION,
 	REJECT_REASON_MAX,
 	rejectReasonError,
+	actionUnavailableReason,
 } from './cr-detail.actions';
 
 /**
@@ -38,6 +38,7 @@ import {
 		'.cr-actions__success { color: #1a6b32; }',
 		'.cr-actions__error, .cr-actions__reason-error, .cr-actions__reason-count--over { color: #b3261e; }',
 		'.cr-actions__reason-count { margin: 0.25em 0; font-size: 0.875em; }',
+		'.cr-actions__unavailable { margin: 0.25em 0; color: #555; }',
 	],
 })
 export class CrDetailComponent implements OnInit, OnChanges {
@@ -135,8 +136,13 @@ export class CrDetailComponent implements OnInit, OnChanges {
 	}
 
 	private get canDecide(): boolean {
+		return !!this.detail && this.unavailableReason === null;
+	}
+
+	/** Why Approve/Reject are not offered (view-only access, or the status), or null when they are. */
+	get unavailableReason(): string | null {
 		const cr = this.detail;
-		return !!cr && cr.status === 'PENDING_APPROVAL' && canActOnCr(this.session.user, cr);
+		return cr ? actionUnavailableReason(this.session.user, cr) : null;
 	}
 
 	fmt(amount: number): string {

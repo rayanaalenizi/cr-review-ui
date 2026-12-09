@@ -1,4 +1,33 @@
-import { actionButtonLabel, actionErrorMessage, actionSuccessMessage, IDLE_ACTION, rejectReasonError } from './cr-detail.actions';
+import { details, users } from '../../api/fixtures';
+import {
+	actionButtonLabel,
+	actionErrorMessage,
+	actionSuccessMessage,
+	actionUnavailableReason,
+	IDLE_ACTION,
+	rejectReasonError,
+} from './cr-detail.actions';
+
+describe('actionUnavailableReason', () => {
+	it('is null when the user may act on a pending CR', () => {
+		expect(actionUnavailableReason(users.approver, details['CR-1'])).toBeNull();
+	});
+
+	it('reports view-only access first, even when the status would also block', () => {
+		expect(actionUnavailableReason(users.viewer, details['CR-1'])).toBe('You have view-only access to this change request.');
+		expect(actionUnavailableReason(users.viewer, details['CR-2'])).toBe('You have view-only access to this change request.');
+		expect(actionUnavailableReason(users.otherOrg, details['CR-1'])).toBe('You have view-only access to this change request.');
+	});
+
+	it('names the current status when the CR is not pending approval', () => {
+		expect(actionUnavailableReason(users.approver, details['CR-2'])).toBe(
+			'Only change requests pending approval can be approved or rejected. This one is Applied.',
+		);
+		expect(actionUnavailableReason(users.approver, details['CR-3'])).toBe(
+			'Only change requests pending approval can be approved or rejected. This one is Draft.',
+		);
+	});
+});
 
 describe('rejectReasonError', () => {
 	it('maps validator errors to one message each', () => {

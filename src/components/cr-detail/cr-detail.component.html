@@ -102,9 +102,16 @@
 			<p class="cr-actions__success" role="status">{{ actionSuccess }}</p>
 			<p *ngIf="actionError" class="cr-actions__error" role="alert">{{ actionError }}</p>
 
-			<button type="button" class="cr-actions__approve" [disabled]="!canApprove || submitting" (click)="approve()">
+			<button
+				type="button"
+				class="cr-actions__approve"
+				[disabled]="!canApprove || submitting"
+				[attr.aria-describedby]="unavailableReason ? 'cr-actions-unavailable' : null"
+				(click)="approve()"
+			>
 				{{ approveLabel }}
 			</button>
+			<p *ngIf="unavailableReason as reason" id="cr-actions-unavailable" class="cr-actions__unavailable">{{ reason }}</p>
 
 			<div class="cr-actions__reject" *ngIf="canReject">
 				<label>
