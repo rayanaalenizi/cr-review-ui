@@ -89,7 +89,7 @@ describe('CrListComponent status filter', () => {
 		const fixture = await render(users.approver);
 		chooseStatus(fixture, 'REJECTED');
 		const message = el(fixture).querySelector('.cr-list__filtered-empty');
-		expect(message?.textContent).toContain('REJECTED');
+		expect(message?.textContent).toContain('“Rejected”');
 		expect(el(fixture).querySelector('.cr-list__table')).toBeNull();
 		expect(el(fixture).querySelector('.cr-list__empty')).toBeNull(); // not the "org has no CRs" state
 	});
@@ -103,6 +103,17 @@ describe('CrListComponent status filter', () => {
 		expect(el(fixture).querySelector('.cr-list__filtered-empty')).toBeNull();
 		expect(renderedIds(fixture)).toEqual(['CR-1', 'CR-2', 'CR-3']);
 		expect(selectedOption(fixture)).toBe('ALL');
+	});
+
+	it('moves focus to the status select after Clear filter, instead of dropping it to the page', async () => {
+		const fixture = await render(users.approver);
+		chooseStatus(fixture, 'REJECTED');
+		const clear = el(fixture).querySelector('.cr-list__clear-filter') as HTMLButtonElement;
+		clear.focus();
+		clear.click();
+		fixture.detectChanges();
+		expect(el(fixture).querySelector('.cr-list__clear-filter')).toBeNull();
+		expect(document.activeElement).toBe(el(fixture).querySelector('.cr-list__filter'));
 	});
 });
 
@@ -163,6 +174,33 @@ describe('CrListComponent loading and error states', () => {
 		expect(el.querySelector('.cr-list__error')).toBeNull();
 		expect(el.querySelectorAll('.cr-list__row').length).toBe(3);
 	});
+
+	it('keeps keyboard focus on the list heading while Retry reloads and after it succeeds', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrListComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		TestBed.inject(CrApiService).failNext = true;
+		const fixture = TestBed.createComponent(CrListComponent);
+		fixture.detectChanges();
+		await flush();
+		fixture.detectChanges();
+
+		const el: HTMLElement = fixture.nativeElement;
+		const heading = el.querySelector('.cr-list__heading');
+		const retry = el.querySelector('.cr-list__retry') as HTMLButtonElement;
+		retry.focus();
+		retry.click();
+		fixture.detectChanges();
+		expect(el.querySelector('.cr-list__retry')).toBeNull();
+		expect(document.activeElement).toBe(heading); // during loading
+
+		await flush();
+		fixture.detectChanges();
+		expect(el.querySelectorAll('.cr-list__row').length).toBe(3);
+		expect(document.activeElement).toBe(heading); // once loaded
+	});
 });
 
 describe('CrListComponent row presentation and selection', () => {
@@ -170,6 +208,21 @@ describe('CrListComponent row presentation and selection', () => {
 		Array.from(fixture.nativeElement.querySelectorAll('.cr-list__row') as NodeListOf<HTMLTableRowElement>).find(
 			(row) => (row.querySelector('td')?.textContent ?? '').trim() === id,
 		) as HTMLTableRowElement;
+
+	it('shows a readable status label while keeping the raw status as data', async () => {
+		const fixture = await render(users.approver);
+		const status = rowFor(fixture, 'CR-1').querySelector('.cr-status');
+		expect(status?.textContent?.trim()).toBe('Pending approval');
+		expect(status?.getAttribute('data-status')).toBe('PENDING_APPROVAL');
+	});
+
+	it('labels filter options in words but keeps the raw status as their value', async () => {
+		const fixture = await render(users.approver);
+		const options = Array.from(fixture.nativeElement.querySelectorAll('.cr-list__filter option') as NodeListOf<HTMLOptionElement>);
+		const pending = options.find((o) => o.value === 'PENDING_APPROVAL');
+		expect(pending?.textContent?.trim()).toBe('Pending approval');
+		expect(options[0].textContent?.trim()).toBe('All');
+	});
 
 	it('formats each delta with currency and sign', async () => {
 		const fixture = await render(users.approver);

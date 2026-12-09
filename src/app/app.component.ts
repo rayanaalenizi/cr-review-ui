@@ -26,8 +26,14 @@ export class AppComponent {
 
 	constructor(public readonly session: SessionService) {}
 
+	/**
+	 * Switch the acting user. The selection is cleared because the previous CR may belong to another
+	 * org (the API would answer "Not found") and the user never picked it; the detail pane shows a
+	 * "Select a change request" prompt until they choose a row from their own list.
+	 */
 	switchUser(key: string): void {
 		this.session.user = users[key];
+		this.selectedId = null;
 		this.reload();
 	}
 

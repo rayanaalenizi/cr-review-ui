@@ -36,6 +36,38 @@ describe('CrDetailComponent', () => {
 	});
 });
 
+describe('CrDetailComponent load error', () => {
+	it('shows Retry on a failed load, and Retry keeps focus in the pane until the CR is shown', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrDetailComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		TestBed.inject(CrApiService).failNext = true;
+		const fixture = TestBed.createComponent(CrDetailComponent);
+		fixture.componentInstance.id = 'CR-1';
+		fixture.detectChanges();
+		await flush();
+		fixture.detectChanges();
+
+		const el: HTMLElement = fixture.nativeElement;
+		expect(el.querySelector('.cr-detail__error')?.textContent).toContain('Network error');
+		const retry = el.querySelector('.cr-detail__retry') as HTMLButtonElement;
+		retry.focus();
+		retry.click();
+		fixture.detectChanges();
+		const region = el.querySelector('.cr-detail');
+		expect(document.activeElement).toBe(region);
+		expect(region?.getAttribute('aria-busy')).toBe('true');
+
+		await flush();
+		fixture.detectChanges();
+		expect(el.querySelector('.cr-detail__header h2')?.textContent).toContain('Add 1 unit of SKU-A');
+		expect(document.activeElement).toBe(region);
+		expect(region?.getAttribute('aria-busy')).toBe('false');
+	});
+});
+
 describe('CrDetailComponent permission gating', () => {
 	const approveButton = (fixture: ComponentFixture<CrDetailComponent>): HTMLButtonElement =>
 		fixture.nativeElement.querySelector('.cr-actions__approve');
@@ -186,10 +218,44 @@ describe('CrDetailComponent diff, totals and timeline', () => {
 		const [skuA, skuB] = diffRows(fixture);
 		expect(diffRows(fixture).map((r) => r.getAttribute('data-kind'))).toEqual(['changed', 'unchanged']);
 		expect(text(skuA.querySelector('.cr-diff__before'))).toBe('10 × USD 500.00 = USD 5,000.00');
-		expect(text(skuA.querySelector('.cr-diff__after'))).toBe('11 × USD 500.00 = USD 5,500.00');
+		expect(text(skuA.querySelector('.cr-diff__after'))).toBe('11 × USD 500.00 = USD 5,500.00 Quantity changed from 10 to 11.');
 		expect(skuA.querySelector('.cr-diff__after .cr-diff__qty')?.classList).toContain('cr-diff__field--changed');
 		expect(skuA.querySelector('.cr-diff__after .cr-diff__price')?.classList).not.toContain('cr-diff__field--changed');
 		expect(skuB.querySelectorAll('.cr-diff__field--changed').length).toBe(0);
+	});
+
+	it('announces which field changed in visually hidden text, and nothing for unchanged rows', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const [skuA, skuB] = diffRows(fixture);
+		const sr = Array.from(skuA.querySelectorAll('.cr-diff__sr-change'));
+		expect(sr.map(text)).toEqual(['Quantity changed from 10 to 11.']);
+		expect(sr[0].classList).toContain('visually-hidden');
+		expect(skuB.querySelectorAll('.cr-diff__sr-change').length).toBe(0);
+	});
+
+	it('announces a unit price change with formatted amounts', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrDetailComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		const cr1 = details['CR-1'];
+		const repriced: CrDetail = {
+			...cr1,
+			proposedLineItems: [cr1.baselineLineItems[0], { ...cr1.baselineLineItems[1], unitPrice: 120 }],
+		};
+		jest.spyOn(TestBed.inject(CrApiService), 'getChangeRequest').mockResolvedValue(repriced);
+		const fixture = TestBed.createComponent(CrDetailComponent);
+		fixture.componentInstance.id = 'CR-1';
+		fixture.detectChanges();
+		await flush();
+		fixture.detectChanges();
+
+		const skuB = diffRows(fixture)[1];
+		expect(skuB.querySelector('.cr-diff__after .cr-diff__price')?.classList).toContain('cr-diff__field--changed');
+		expect(Array.from(skuB.querySelectorAll('.cr-diff__sr-change')).map(text)).toEqual([
+			'Unit price changed from USD 100.00 to USD 120.00.',
+		]);
 	});
 
 	it('renders the CR-2 description change as before and after text', async () => {

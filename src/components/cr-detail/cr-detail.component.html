@@ -1,15 +1,15 @@
-<section class="cr-detail">
+<section #region class="cr-detail" tabindex="-1" aria-label="Change request details" [attr.aria-busy]="state.status === 'loading'">
 	<p *ngIf="state.status === 'loading'" class="cr-detail__loading" role="status">Loading change request…</p>
 
 	<div *ngIf="state.status === 'error'" class="cr-detail__error" role="alert">
 		<p>Couldn't load this change request: {{ state.error }}</p>
-		<button type="button" (click)="load()">Retry</button>
+		<button type="button" class="cr-detail__retry" (click)="retry()">Retry</button>
 	</div>
 
 	<ng-container *ngIf="state.status === 'loaded' && view as v">
 		<header class="cr-detail__header">
 			<h2>{{ v.cr.title }}</h2>
-			<span class="cr-status" [attr.data-status]="v.cr.status">{{ v.cr.status }}</span>
+			<span class="cr-status" [attr.data-status]="v.cr.status">{{ statusLabel(v.cr.status) }}</span>
 			<p class="cr-detail__totals">
 				{{ fmt(v.baselineTotal) }} → {{ fmt(v.proposedTotal) }}
 				<strong class="cr-detail__delta">(Δ {{ fmtSigned(v.delta) }})</strong>
@@ -57,6 +57,15 @@
 								<span class="cr-diff__price" [class.cr-diff__field--changed]="row.changed.unitPrice">{{ fmt(p.unitPrice) }}</span>
 								=
 								<span class="cr-diff__line-total">{{ fmt(row.proposedLineTotal ?? 0) }}</span>
+								<!-- Screen readers do not announce bold or highlight, so say which field changed in words. -->
+								<ng-container *ngIf="row.baseline as b">
+									<span *ngIf="row.changed.quantity" class="cr-diff__sr-change visually-hidden">
+										Quantity changed from {{ b.quantity }} to {{ p.quantity }}.
+									</span>
+									<span *ngIf="row.changed.unitPrice" class="cr-diff__sr-change visually-hidden">
+										Unit price changed from {{ fmt(b.unitPrice) }} to {{ fmt(p.unitPrice) }}.
+									</span>
+								</ng-container>
 							</ng-container>
 						</td>
 					</tr>
