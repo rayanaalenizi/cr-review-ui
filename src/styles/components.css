@@ -1,0 +1,323 @@
+/*
+ * Shared building blocks used by more than one screen: buttons, status pill, callouts, cards,
+ * empty states, skeletons and the spinner. Screen-specific styles live in shell/list/detail.css.
+ */
+
+/* ---------- Buttons ---------- */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	min-height: 2.25rem;
+	padding: var(--space-2) var(--space-4);
+	border: 1px solid var(--color-border-strong);
+	border-radius: var(--radius-md);
+	background: var(--color-surface);
+	color: var(--color-text);
+	font-size: var(--text-md);
+	font-weight: var(--weight-semibold);
+	line-height: 1.2;
+	white-space: nowrap;
+	cursor: pointer;
+	box-shadow: var(--shadow-sm);
+	transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out),
+		box-shadow var(--duration-fast) var(--ease-out);
+}
+.btn:hover:not(:disabled) {
+	background: var(--gray-50);
+	border-color: var(--gray-400);
+}
+.btn:active:not(:disabled) {
+	background: var(--gray-100);
+}
+.btn--primary {
+	border-color: var(--brand-600);
+	background: var(--brand-600);
+	color: var(--gray-0);
+}
+.btn--primary:hover:not(:disabled) {
+	border-color: var(--brand-700);
+	background: var(--brand-700);
+}
+.btn--primary:active:not(:disabled) {
+	background: var(--brand-700);
+}
+.btn--danger {
+	border-color: var(--danger-solid);
+	background: var(--danger-solid);
+	color: var(--gray-0);
+}
+.btn--danger:hover:not(:disabled) {
+	border-color: var(--danger-solid-hover);
+	background: var(--danger-solid-hover);
+}
+.btn--danger:active:not(:disabled) {
+	background: var(--danger-solid-hover);
+}
+.btn--sm {
+	min-height: 2rem;
+	padding: var(--space-1) var(--space-3);
+	font-size: var(--text-sm);
+}
+/* Disabled reads as unavailable (flat gray, no shadow) yet stays legible; a nearby text says why. */
+.btn:disabled {
+	border-color: var(--gray-200);
+	background: var(--gray-100);
+	color: var(--gray-500);
+	box-shadow: none;
+	cursor: not-allowed;
+}
+/* A busy button is disabled too, but keeps its color so the in-progress action stays recognizable. */
+.btn--primary.btn--busy:disabled {
+	border-color: var(--brand-500);
+	background: var(--brand-500);
+	color: var(--gray-0);
+	cursor: progress;
+}
+.btn--danger.btn--busy:disabled {
+	border-color: var(--danger-solid);
+	background: var(--danger-solid);
+	color: var(--gray-0);
+	cursor: progress;
+}
+
+/* ---------- Spinner (static ring under reduced motion) ---------- */
+.spinner {
+	display: inline-block;
+	flex: none;
+	width: 1em;
+	height: 1em;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: spin 0.7s linear infinite;
+	vertical-align: -0.125em;
+}
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* ---------- Status pill: color + text (+ a decorative dot), one look in list and detail ---------- */
+.cr-status {
+	--pill-fg: var(--status-draft-fg);
+	--pill-bg: var(--status-draft-bg);
+	--pill-border: var(--status-draft-border);
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+	padding: 0.125rem 0.55rem 0.125rem 0.45rem;
+	border: 1px solid var(--pill-border);
+	border-radius: var(--radius-pill);
+	background: var(--pill-bg);
+	color: var(--pill-fg);
+	font-size: var(--text-xs);
+	font-weight: var(--weight-semibold);
+	line-height: 1.4;
+	white-space: nowrap;
+}
+.cr-status::before {
+	content: '';
+	width: 0.45rem;
+	height: 0.45rem;
+	border-radius: 50%;
+	background: currentColor;
+}
+.cr-status[data-status='SUBMITTED'] {
+	--pill-fg: var(--status-submitted-fg);
+	--pill-bg: var(--status-submitted-bg);
+	--pill-border: var(--status-submitted-border);
+}
+.cr-status[data-status='PENDING_APPROVAL'] {
+	--pill-fg: var(--status-pending-fg);
+	--pill-bg: var(--status-pending-bg);
+	--pill-border: var(--status-pending-border);
+}
+.cr-status[data-status='APPROVED'] {
+	--pill-fg: var(--status-approved-fg);
+	--pill-bg: var(--status-approved-bg);
+	--pill-border: var(--status-approved-border);
+}
+.cr-status[data-status='APPLIED'] {
+	--pill-fg: var(--status-applied-fg);
+	--pill-bg: var(--status-applied-bg);
+	--pill-border: var(--status-applied-border);
+}
+.cr-status[data-status='REJECTED'] {
+	--pill-fg: var(--status-rejected-fg);
+	--pill-bg: var(--status-rejected-bg);
+	--pill-border: var(--status-rejected-border);
+}
+.cr-status[data-status='CANCELLED'] {
+	--pill-fg: var(--status-cancelled-fg);
+	--pill-bg: var(--status-cancelled-bg);
+	--pill-border: var(--status-cancelled-border);
+}
+/* Pending is the status that asks for a decision: a hollow dot draws the eye without a new color. */
+.cr-status[data-status='PENDING_APPROVAL']::before {
+	background: transparent;
+	box-shadow: inset 0 0 0 2px currentColor;
+}
+
+/* ---------- Card ---------- */
+.card {
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-lg);
+	background: var(--color-surface);
+	box-shadow: var(--shadow-sm);
+}
+
+/* ---------- Callout: a message with a tone (data-tone), an icon and text ---------- */
+.callout {
+	--callout-fg: var(--info-fg);
+	--callout-bg: var(--info-bg);
+	--callout-border: var(--info-border);
+	--callout-icon: 'i';
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-3);
+	padding: var(--space-3) var(--space-4);
+	border: 1px solid var(--callout-border);
+	border-radius: var(--radius-md);
+	background: var(--callout-bg);
+	color: var(--callout-fg);
+	font-size: var(--text-md);
+	line-height: var(--leading-normal);
+}
+.callout::before {
+	/* The icon is decorative (the text says it all): the "/ ''" alt text keeps it out of screen readers. */
+	content: var(--callout-icon);
+	content: var(--callout-icon) / '';
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 1.25rem;
+	height: 1.25rem;
+	margin-top: 0.05rem;
+	border-radius: 50%;
+	background: var(--callout-fg);
+	color: var(--gray-0);
+	font-size: var(--text-xs);
+	font-weight: var(--weight-bold);
+	line-height: 1;
+}
+.callout[data-tone='success'] {
+	--callout-fg: var(--success-fg);
+	--callout-bg: var(--success-bg);
+	--callout-border: var(--success-border);
+	--callout-icon: '\2713';
+}
+.callout[data-tone='warning'] {
+	--callout-fg: var(--warning-fg);
+	--callout-bg: var(--warning-bg);
+	--callout-border: var(--warning-border);
+	--callout-icon: '!';
+}
+.callout[data-tone='danger'] {
+	--callout-fg: var(--danger-fg);
+	--callout-bg: var(--danger-bg);
+	--callout-border: var(--danger-border);
+	--callout-icon: '!';
+}
+/* Neutral: an explanation, not an outcome (e.g. why an action is unavailable). */
+.callout[data-tone='neutral'] {
+	--callout-fg: var(--gray-600);
+	--callout-bg: var(--gray-50);
+	--callout-border: var(--gray-200);
+	--callout-icon: 'i';
+}
+/* A callout with a spinner instead of an icon (work in progress). */
+.callout--busy::before {
+	content: none;
+}
+.callout__body {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-3);
+	min-width: 0;
+}
+/*
+ * Live regions stay in the DOM while empty (so they announce when filled), but take no room.
+ * A class, not :empty, because template whitespace can leave a text node in an "empty" message.
+ */
+.callout--empty {
+	padding: 0;
+	border: 0;
+	margin: 0 !important;
+}
+.callout--empty::before {
+	content: none;
+}
+
+/* ---------- Empty and error states ---------- */
+.empty-state {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--space-2);
+	padding: var(--space-10) var(--space-6);
+	text-align: center;
+	color: var(--color-text-muted);
+}
+.empty-state__icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 3rem;
+	height: 3rem;
+	margin-bottom: var(--space-2);
+	border-radius: 50%;
+	background: var(--gray-100);
+	color: var(--gray-500);
+}
+.empty-state__icon svg {
+	width: 1.5rem;
+	height: 1.5rem;
+}
+.empty-state--danger .empty-state__icon {
+	background: var(--danger-bg);
+	color: var(--danger-fg);
+}
+.empty-state__title {
+	color: var(--color-text-strong);
+	font-size: var(--text-base);
+	font-weight: var(--weight-semibold);
+}
+.empty-state__text {
+	max-width: 32ch;
+	font-size: var(--text-md);
+}
+.empty-state .btn {
+	margin-top: var(--space-3);
+}
+
+/* ---------- Skeleton placeholders (decorative, aria-hidden; a role="status" text says "Loading") ---------- */
+.skeleton {
+	display: block;
+	height: 0.75rem;
+	border-radius: var(--radius-sm);
+	background: linear-gradient(90deg, var(--gray-100) 0%, var(--gray-200) 40%, var(--gray-100) 80%);
+	background-size: 300% 100%;
+	animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+	from {
+		background-position: 100% 0;
+	}
+	to {
+		background-position: 0 0;
+	}
+}
+.loading-caption {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
+}

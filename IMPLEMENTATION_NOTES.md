@@ -6,7 +6,11 @@
 ## 1. What I changed
 <!-- Grouped by task: bugs fixed and features implemented (component + template). -->
 
--
+- Design pass (beyond the brief, plain CSS, no new dependencies): design tokens as CSS custom
+  properties in `src/styles/tokens.css`, global stylesheets per area (`base`, `components`, `shell`,
+  `list`, `detail`) loaded from `angular.json`. Status pills, diff kind badges and callouts always
+  carry text, not color alone; skeletons are `aria-hidden` next to the existing `role="status"`
+  text; focus rings, reduced motion and narrow screens (down to ~360px) are handled.
 
 ## 2. Component & state model
 <!-- The screens, the view-state each component exposes, and how data flows from the mock API into the

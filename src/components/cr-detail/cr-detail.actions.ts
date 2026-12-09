@@ -21,10 +21,22 @@ export type ActionState =
 	| { status: 'reconciling'; kind: ActionKind; message: string }
 	| { status: 'failed'; kind: ActionKind; message: string }
 	| { status: 'unconfirmed'; kind: ActionKind; message: string }
-	| { status: 'reconciled'; kind: ActionKind; message: string }
+	| { status: 'reconciled'; kind: ActionKind; message: string; tone: NoticeTone }
 	| { status: 'succeeded'; kind: ActionKind };
 
 export const IDLE_ACTION: ActionState = { status: 'idle' };
+
+/**
+ * How a confirmation reads: 'success' when the user's own action went through, 'info' for a neutral
+ * update they did not make (someone else changed the CR). Shown as color plus icon plus text.
+ */
+export type NoticeTone = 'success' | 'info';
+
+/** What to tell the user after a failed action turned out to have changed the CR. */
+export interface ReconcileOutcome {
+	message: string;
+	tone: NoticeTone;
+}
 
 const BUSY_LABEL: Record<ActionKind, string> = { approve: 'Approving…', reject: 'Rejecting…' };
 const DONE: Record<ActionKind, string> = { approve: 'approved', reject: 'rejected' };
@@ -52,16 +64,20 @@ export function actionSuccessMessage(kind: ActionKind): string {
 /**
  * After a failed `kind` call on `before`, compare it with the re-read `fresh` CR.
  * Returns null when the status is unchanged (the action did not happen, so a retry is safe),
- * otherwise the message to show. It says "your ... went through" only when the CR has the target
- * status AND its last audit entry is that action by this user; any other change is reported as is.
+ * otherwise what to show. It says "your ... went through" (a success) only when the CR has the target
+ * status AND its last audit entry is that action by this user; any other change is reported as is,
+ * in a neutral 'info' tone, because it is not the outcome the user asked for.
  */
-export function reconcileMessage(kind: ActionKind, before: CrDetail, fresh: CrDetail, userId: string): string | null {
+export function reconcileOutcome(kind: ActionKind, before: CrDetail, fresh: CrDetail, userId: string): ReconcileOutcome | null {
 	if (fresh.status === before.status) return null;
 	const last = fresh.audit[fresh.audit.length - 1];
 	if (fresh.status === TARGET_STATUS[kind] && last?.action === AUDIT_ACTION[kind] && last.byUserId === userId) {
-		return `Your ${NOUN[kind]} went through, even though the response reported an error.`;
+		return { tone: 'success', message: `Your ${NOUN[kind]} went through, even though the response reported an error.` };
 	}
-	return `This change request was updated while your request was failing. It is now ${statusLabel(fresh.status)}.`;
+	return {
+		tone: 'info',
+		message: `This change request was updated while your request was failing. It is now ${statusLabel(fresh.status)}.`,
+	};
 }
 
 /**
@@ -88,7 +104,12 @@ export function rejectReasonError(errors: Record<string, unknown> | null): strin
 	return null;
 }
 
-/** Button label:the busy label while that action is in flight, otherwise the idle label. */
+/** True while kind is the action in flight (not the other one): its button shows a spinner and busy label. */
+export function isActionBusy(kind: ActionKind, state: ActionState): boolean {
+	return state.status === 'submitting' && state.kind === kind;
+}
+
+/** Button label: the busy label while that action is in flight, otherwise the idle label. */
 export function actionButtonLabel(kind: ActionKind, state: ActionState, idleLabel: string): string {
-	return state.status === 'submitting' && state.kind === kind ? BUSY_LABEL[kind] : idleLabel;
+	return isActionBusy(kind, state) ? BUSY_LABEL[kind] : idleLabel;
 }

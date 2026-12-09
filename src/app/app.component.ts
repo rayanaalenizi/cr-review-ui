@@ -5,6 +5,7 @@ import { CrDetailComponent } from '../components/cr-detail/cr-detail.component';
 import { SessionService } from '../session/session.service';
 import { users } from '../api/fixtures';
 import { CrApiService } from '../api/cr-api.service';
+import { ReqUser } from '../models/cr.models';
 
 /** Latency choices for the demo control, in ms (the mock API's `latencyMs`). */
 export const DEMO_LATENCIES: readonly { ms: number; label: string }[] = [
@@ -12,6 +13,11 @@ export const DEMO_LATENCIES: readonly { ms: number; label: string }[] = [
 	{ ms: 1500, label: '1.5 s' },
 	{ ms: 3000, label: '3 s' },
 ];
+
+/** Text for an "Acting as" option: who, which fixture role, which org. E.g. 'mona · approver · org-alpha'. */
+export function userOptionLabel(key: string, user: ReqUser): string {
+	return `${user.id} · ${key} · ${user.orgCode}`;
+}
 
 /**
  * Demo app shell that hosts the list + detail screens so you can click through the UI in a browser
@@ -28,7 +34,7 @@ export const DEMO_LATENCIES: readonly { ms: number; label: string }[] = [
 })
 export class AppComponent {
 	readonly users = users;
-	readonly userKeys = Object.keys(users);
+	readonly userOptions = Object.keys(users).map((key) => ({ key, label: userOptionLabel(key, users[key]) }));
 	selectedId: string | null = 'CR-1';
 	show = true;
 

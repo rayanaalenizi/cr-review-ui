@@ -1,26 +1,65 @@
-<section class="cr-list" [attr.aria-busy]="state.status === 'loading'">
+<section class="cr-list card" [attr.aria-busy]="state.status === 'loading'">
 	<header class="cr-list__header">
 		<h2 #heading class="cr-list__heading" tabindex="-1">Change Requests</h2>
-		<label>
-			Status
+		<label class="cr-list__filter-field">
+			<span class="cr-list__filter-label">Status</span>
 			<select #statusSelect class="cr-list__filter" (change)="onFilterChange($any($event.target).value)">
 				<option *ngFor="let s of statuses" [value]="s" [selected]="s === statusFilter">{{ filterLabel(s) }}</option>
 			</select>
 		</label>
 	</header>
 
-	<p *ngIf="state.status === 'loading'" class="cr-list__loading" role="status">Loading change requests…</p>
+	<ng-container *ngIf="state.status === 'loading'">
+		<p class="cr-list__loading loading-caption" role="status">
+			<span class="spinner" aria-hidden="true"></span>
+			Loading change requests…
+		</p>
+		<!-- Placeholder rows in the table's shape, so the layout does not jump when the data arrives. -->
+		<div class="cr-list__skeleton" aria-hidden="true">
+			<div *ngFor="let row of skeletonRows" class="cr-list__skeleton-row">
+				<span class="skeleton cr-list__skeleton-id"></span>
+				<span class="skeleton cr-list__skeleton-title"></span>
+				<span class="skeleton cr-list__skeleton-pill"></span>
+				<span class="skeleton cr-list__skeleton-num"></span>
+			</div>
+		</div>
+	</ng-container>
 
-	<div *ngIf="state.status === 'error'" class="cr-list__error" role="alert">
-		<p>Couldn't load change requests: {{ state.error }}</p>
-		<button type="button" class="cr-list__retry" (click)="retry()">Retry</button>
+	<div *ngIf="state.status === 'error'" class="cr-list__error empty-state empty-state--danger" role="alert">
+		<span class="empty-state__icon" aria-hidden="true">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+				<path d="M12 9v4" />
+				<path d="M12 17h.01" />
+				<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+			</svg>
+		</span>
+		<p class="empty-state__title">Couldn't load change requests</p>
+		<p class="empty-state__text cr-list__error-detail">{{ state.error }}</p>
+		<p class="empty-state__text">Check your connection, then try again.</p>
+		<button type="button" class="cr-list__retry btn" (click)="retry()">Retry</button>
 	</div>
 
-	<p *ngIf="state.status === 'empty'" class="cr-list__empty">No change requests to show.</p>
+	<div *ngIf="state.status === 'empty'" class="cr-list__empty empty-state">
+		<span class="empty-state__icon" aria-hidden="true">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+				<path d="M22 12h-6l-2 3h-4l-2-3H2" />
+				<path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1Z" />
+			</svg>
+		</span>
+		<p class="empty-state__title">No change requests to show</p>
+		<p class="empty-state__text">When someone in your organization proposes a change to an agreement, it appears here for review.</p>
+		<button type="button" class="cr-list__refresh btn" (click)="retry()">Check again</button>
+	</div>
 
-	<div *ngIf="isFilteredEmpty" class="cr-list__filtered-empty" role="status">
-		<p>No change requests with status “{{ filterLabel(statusFilter) }}”.</p>
-		<button type="button" class="cr-list__clear-filter" (click)="clearFilter()">Clear filter</button>
+	<div *ngIf="isFilteredEmpty" class="cr-list__filtered-empty empty-state" role="status">
+		<span class="empty-state__icon" aria-hidden="true">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+				<path d="M3 5h18l-7 8v6l-4-2v-4L3 5Z" />
+			</svg>
+		</span>
+		<p class="empty-state__title">No change requests with status “{{ filterLabel(statusFilter) }}”.</p>
+		<p class="empty-state__text">Nothing in your list matches this filter right now.</p>
+		<button type="button" class="cr-list__clear-filter btn" (click)="clearFilter()">Clear filter</button>
 	</div>
 
 	<table *ngIf="state.status === 'loaded' && !isFilteredEmpty" class="cr-list__table">
@@ -47,8 +86,10 @@
 						{{ cr.title }}
 					</button>
 				</td>
-				<td><span class="cr-status" [attr.data-status]="cr.status">{{ statusLabel(cr.status) }}</span></td>
-				<td class="cr-list__delta">{{ deltaText(cr) }}</td>
+				<td>
+					<span class="cr-status" [attr.data-status]="cr.status">{{ statusLabel(cr.status) }}</span>
+				</td>
+				<td class="cr-list__delta" [attr.data-sign]="deltaSign(cr.delta)">{{ deltaText(cr) }}</td>
 			</tr>
 		</tbody>
 	</table>

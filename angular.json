@@ -17,7 +17,7 @@
             "main": "src/main.ts",
             "polyfills": "src/polyfills.ts",
             "tsConfig": "tsconfig.app.json",
-            "styles": ["src/styles.css"],
+            "styles": ["src/styles/tokens.css", "src/styles/base.css", "src/styles/components.css", "src/styles/shell.css", "src/styles/list.css", "src/styles/detail.css"],
             "scripts": []
           },
           "configurations": {

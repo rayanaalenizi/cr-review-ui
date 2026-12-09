@@ -1,4 +1,4 @@
-import { actionLabel, buildDetailView, lineItemsTotal, sortTimeline } from './cr-detail.view';
+import { actionLabel, buildDetailView, diffSummary, lineItemsTotal, sortTimeline } from './cr-detail.view';
 import { details } from '../../api/fixtures';
 import { CrDetail, TimelineEntry } from '../../models/cr.models';
 
@@ -95,5 +95,25 @@ describe('actionLabel', () => {
 	it('humanizes known and unknown actions', () => {
 		expect(actionLabel('APPROVE')).toBe('Approved');
 		expect(actionLabel('RETURN_TO_DRAFT')).toBe('Return to draft');
+	});
+});
+
+describe('diffSummary', () => {
+	const row = (kind: 'added' | 'removed' | 'changed' | 'unchanged') => ({ sku: kind, kind });
+
+	it('counts rows per kind in a fixed order and skips kinds with none', () => {
+		expect(diffSummary([row('unchanged'), row('changed'), row('added'), row('changed')])).toBe('1 added, 2 changed, 1 unchanged');
+	});
+
+	it('says so when there are no line items', () => {
+		expect(diffSummary([])).toBe('No line items');
+	});
+});
+
+describe('buildDetailView diff badges and summary', () => {
+	it('labels each row with its kind and summarises CR-1 as 1 changed, 1 unchanged', () => {
+		const view = buildDetailView(copy(details['CR-1']));
+		expect(view.diff.map((r) => r.kindLabel)).toEqual(['Changed', 'Unchanged']);
+		expect(view.diffSummary).toBe('1 changed, 1 unchanged');
 	});
 });

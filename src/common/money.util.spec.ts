@@ -1,4 +1,4 @@
-import { formatMoney, formatSignedMoney, round2 } from './money.util';
+import { deltaSign, formatMoney, formatSignedMoney, round2 } from './money.util';
 
 describe('round2', () => {
 	it('rounds to cents, including binary floating-point halves', () => {
@@ -35,5 +35,15 @@ describe('formatSignedMoney', () => {
 
 	it('keeps thousands separators on large negative changes', () => {
 		expect(formatSignedMoney(-1234.5, 'USD')).toBe('\u2212USD 1,234.50');
+	});
+});
+
+describe('deltaSign', () => {
+	it('is up, down or zero, decided after rounding to cents like the signed text', () => {
+		expect(deltaSign(500)).toBe('up');
+		expect(deltaSign(-200)).toBe('down');
+		expect(deltaSign(0)).toBe('zero');
+		expect(deltaSign(-0.001)).toBe('zero');
+		expect(deltaSign(0.004)).toBe('zero');
 	});
 });
