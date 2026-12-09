@@ -1,4 +1,4 @@
-import { CrDetail, ReqUser } from '../../models/cr.models';
+import { CrDetail, CrStatus, ReqUser } from '../../models/cr.models';
 import { canActOnCr } from '../../common/permissions';
 import { statusLabel } from '../../common/status';
 
@@ -8,17 +8,35 @@ export type ActionKind = 'approve' | 'reject';
 /**
  * Where the Approve/Reject action stands. One value instead of loose booleans, so impossible
  * combinations (submitting AND failed, or an error left over from another action) cannot exist.
+ *
+ * A failed call does not prove the action failed: the server may have applied it before the
+ * response was lost. So a failure goes through `reconciling` (re-reading the CR) and ends as:
+ * - `reconciled`: the CR did change, so the action (or someone else's) went through;
+ * - `failed`: the CR is unchanged, so retrying is safe;
+ * - `unconfirmed`: the re-read failed too, so we cannot tell; the user must reload first.
  */
 export type ActionState =
 	| { status: 'idle' }
 	| { status: 'submitting'; kind: ActionKind }
+	| { status: 'reconciling'; kind: ActionKind; message: string }
 	| { status: 'failed'; kind: ActionKind; message: string }
+	| { status: 'unconfirmed'; kind: ActionKind; message: string }
+	| { status: 'reconciled'; kind: ActionKind; message: string }
 	| { status: 'succeeded'; kind: ActionKind };
 
 export const IDLE_ACTION: ActionState = { status: 'idle' };
 
 const BUSY_LABEL: Record<ActionKind, string> = { approve: 'Approving…', reject: 'Rejecting…' };
 const DONE: Record<ActionKind, string> = { approve: 'approved', reject: 'rejected' };
+const TARGET_STATUS: Record<ActionKind, CrStatus> = { approve: 'APPROVED', reject: 'REJECTED' };
+const AUDIT_ACTION: Record<ActionKind, string> = { approve: 'APPROVE', reject: 'REJECT' };
+const NOUN: Record<ActionKind, string> = { approve: 'approval', reject: 'rejection' };
+
+/** Shown while the CR is re-read after a failed action. */
+export const RECONCILING_MESSAGE = 'Checking the latest status…';
+
+/** Shown when the re-read after a failed action fails as well. */
+export const UNCONFIRMED_MESSAGE = "We couldn't confirm the latest status. Reload before trying again.";
 
 /** "Couldn't approve this change request: Network error". */
 export function actionErrorMessage(kind: ActionKind, err: unknown): string {
@@ -29,6 +47,21 @@ export function actionErrorMessage(kind: ActionKind, err: unknown): string {
 /** "Change request approved." */
 export function actionSuccessMessage(kind: ActionKind): string {
 	return `Change request ${DONE[kind]}.`;
+}
+
+/**
+ * After a failed `kind` call on `before`, compare it with the re-read `fresh` CR.
+ * Returns null when the status is unchanged (the action did not happen, so a retry is safe),
+ * otherwise the message to show. It says "your ... went through" only when the CR has the target
+ * status AND its last audit entry is that action by this user; any other change is reported as is.
+ */
+export function reconcileMessage(kind: ActionKind, before: CrDetail, fresh: CrDetail, userId: string): string | null {
+	if (fresh.status === before.status) return null;
+	const last = fresh.audit[fresh.audit.length - 1];
+	if (fresh.status === TARGET_STATUS[kind] && last?.action === AUDIT_ACTION[kind] && last.byUserId === userId) {
+		return `Your ${NOUN[kind]} went through, even though the response reported an error.`;
+	}
+	return `This change request was updated while your request was failing. It is now ${statusLabel(fresh.status)}.`;
 }
 
 /**

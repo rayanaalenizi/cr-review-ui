@@ -16,9 +16,12 @@ import {
 	ActionState,
 	actionSuccessMessage,
 	IDLE_ACTION,
+	RECONCILING_MESSAGE,
+	reconcileMessage,
 	REJECT_REASON_MAX,
 	rejectReasonError,
 	actionUnavailableReason,
+	UNCONFIRMED_MESSAGE,
 } from './cr-detail.actions';
 
 /**
@@ -34,7 +37,8 @@ import {
 	styles: [
 		'.cr-diff__field--changed { font-weight: 600; background: #ffe7a8; border-radius: 3px; padding: 0 0.2em; }',
 		'.cr-diff__totals th, .cr-diff__totals td { border-top: 2px solid #ccc; }',
-		'.cr-actions__success:empty { margin: 0; }',
+		'.cr-actions__success:empty, .cr-actions__checking:empty { margin: 0; }',
+		'.cr-actions__checking { color: #555; }',
 		'.cr-actions__success { color: #1a6b32; }',
 		'.cr-actions__error, .cr-actions__reason-error, .cr-actions__reason-count--over { color: #b3261e; }',
 		'.cr-actions__reason-count { margin: 0.25em 0; font-size: 0.875em; }',
@@ -167,15 +171,42 @@ export class CrDetailComponent implements OnInit, OnChanges {
 		return this.action.status === 'submitting';
 	}
 
-	/** The message of the last failed action, if the last action failed. */
-	get actionError(): string | undefined {
-		return this.action.status === 'failed' ? this.action.message : undefined;
+	/** True while the CR is re-read after a failed action. */
+	get checking(): boolean {
+		return this.action.status === 'reconciling';
 	}
 
-	/** The message of the last successful action, for the role="status" live region. */
-	get actionSuccess(): string | undefined {
-		return this.action.status === 'succeeded' ? actionSuccessMessage(this.action.kind) : undefined;
+	/** True when the re-read after a failed action failed too: the CR on screen may be stale. */
+	get unconfirmed(): boolean {
+		return this.action.status === 'unconfirmed';
 	}
+
+	/**
+	 * Approve/Reject must not run: a call or its follow-up re-read is in flight, or the outcome of
+	 * the last call is unknown. Retrying before we know could apply the action twice.
+	 */
+	get actionsLocked(): boolean {
+		return this.submitting || this.checking || this.unconfirmed;
+	}
+
+	/** The message of the last failed action. It stays on screen while we check and if we cannot confirm. */
+	get actionError(): string | undefined {
+		const a = this.action;
+		return a.status === 'failed' || a.status === 'reconciling' || a.status === 'unconfirmed' ? a.message : undefined;
+	}
+
+	/** The message of the last successful (or reconciled) action, for the role="status" live region. */
+	get actionSuccess(): string | undefined {
+		if (this.action.status === 'succeeded') return actionSuccessMessage(this.action.kind);
+		return this.action.status === 'reconciled' ? this.action.message : undefined;
+	}
+
+	/** "Checking the latest status…" while re-reading after a failure, for its own role="status" region. */
+	get checkingMessage(): string | undefined {
+		return this.checking ? RECONCILING_MESSAGE : undefined;
+	}
+
+	readonly unconfirmedMessage = UNCONFIRMED_MESSAGE;
 
 	get approveLabel(): string {
 		return actionButtonLabel('approve', this.action, 'Approve');
@@ -191,7 +222,7 @@ export class CrDetailComponent implements OnInit, OnChanges {
 	}
 
 	reject(): Promise<void> {
-		if (!this.canReject || this.submitting) return Promise.resolve();
+		if (!this.canReject || this.actionsLocked) return Promise.resolve();
 		if (this.rejectControl.invalid) {
 			this.rejectControl.markAsTouched(); // a submit attempt shows the error even before a blur
 			return Promise.resolve();
@@ -219,7 +250,7 @@ export class CrDetailComponent implements OnInit, OnChanges {
 		const cr = this.detail;
 		// Guarded here, not only by the disabled button: a double click or a direct call must not
 		// send a second request (the mock API happily approves an APPROVED CR again).
-		if (!cr || this.submitting) return;
+		if (!cr || this.actionsLocked) return;
 		const seq = this.loadSeq; // a later load (another CR, or a reload) makes this result stale
 		this.action = { status: 'submitting', kind };
 		this.rejectControl.disable();
@@ -233,17 +264,43 @@ export class CrDetailComponent implements OnInit, OnChanges {
 			this.changed.emit(updated);
 		} catch (err) {
 			if (seq !== this.loadSeq) return;
-			this.action = { status: 'failed', kind, message: actionErrorMessage(kind, err) };
-			this.rejectControl.enable(); // the typed reason is kept so the user can retry
-			this.afterActionFailed(kind, cr, seq);
+			await this.afterActionFailed(kind, cr, seq, actionErrorMessage(kind, err));
 		}
 	}
 
 	/**
-	 * SEAM (Omar, next commit: PLAN item 5 / decision D4). The mock API can reject AFTER it has
-	 * already written the change, so "failed" may mean "applied". Here we will re-read the CR,
-	 * show its real status, and reconcile the message. Deliberately empty for now.
+	 * Decision D4. A failed call does not mean the action did not happen: the API may have written
+	 * the change before the response failed (the mock does exactly that with `failNext`). So keep
+	 * the CR and the error on screen, keep the actions locked, and re-read the CR to learn the truth.
+	 * This uses its own getChangeRequest call, not load(): load() would reset the action state and
+	 * replace the CR with a loading message.
 	 */
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-empty-function
-	private afterActionFailed(kind: ActionKind, cr: CrDetail, seq: number): void {}
+	private async afterActionFailed(kind: ActionKind, cr: CrDetail, seq: number, message: string): Promise<void> {
+		this.action = { status: 'reconciling', kind, message }; // the reason field stays disabled
+		const user = this.session.user;
+		let fresh: CrDetail;
+		try {
+			fresh = await this.api.getChangeRequest(user, cr.id);
+		} catch {
+			if (seq !== this.loadSeq) return;
+			// We cannot tell whether the action was applied, and the CR on screen may be stale.
+			// Stay locked; the user reloads (load() resets the action state) before trying again.
+			this.action = { status: 'unconfirmed', kind, message };
+			return;
+		}
+		if (seq !== this.loadSeq) return; // the user moved on (another CR, or a reload)
+
+		this.state = { status: 'loaded', data: buildDetailView(fresh) };
+		this.rejectControl.enable();
+		const outcome = reconcileMessage(kind, cr, fresh, user.id);
+		if (outcome === null) {
+			// Unchanged: the action really did not happen, so a retry is safe. The typed reason is kept.
+			this.action = { status: 'failed', kind, message };
+			return;
+		}
+		// The CR changed: show its real state as after a success, and tell the shell so the list refreshes.
+		this.action = { status: 'reconciled', kind, message: outcome };
+		if (kind === 'reject') this.rejectControl.reset();
+		this.changed.emit(fresh);
+	}
 }

@@ -119,6 +119,15 @@ function deferred<T>(): Deferred<T> {
 	return { promise, resolve, reject };
 }
 
+/**
+ * A call that fails like the mock API does: from a timer, after the caller has attached its handler.
+ * (`mockRejectedValue` hands back an already-rejected zone promise, which zone.js reports as unhandled
+ * before a native `await` gets to it.) The store is not touched, so the action really did not happen.
+ */
+function failLater(): Promise<never> {
+	return new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Network error')), 0));
+}
+
 describe('CrDetailComponent when the id changes', () => {
 	async function renderHost(user: ReqUser = users.approver) {
 		TestBed.configureTestingModule({
@@ -318,13 +327,15 @@ describe('CrDetailComponent Approve and Reject', () => {
 		expect(approveBtn(fixture).disabled).toBe(true);
 	});
 
+	// These two fail WITHOUT writing to the store (unlike failNext), so the re-read finds the CR unchanged.
 	it('on a failed approve shows the error, keeps the CR on screen and re-enables the actions with the reason kept', async () => {
 		const fixture = await render(users.approver, 'CR-1');
 		typeReason(fixture, 'Too expensive');
-		TestBed.inject(CrApiService).failNext = true;
+		jest.spyOn(TestBed.inject(CrApiService), 'approve').mockImplementation(failLater);
 
 		approveBtn(fixture).click();
-		await flush();
+		await flush(); // the approve fails
+		await flush(); // the re-read finds the CR unchanged
 		fixture.detectChanges();
 
 		const error = el(fixture).querySelector('.cr-actions__error');
@@ -341,9 +352,10 @@ describe('CrDetailComponent Approve and Reject', () => {
 	it('on a failed reject keeps the typed reason so the user can retry', async () => {
 		const fixture = await render(users.approver, 'CR-1');
 		typeReason(fixture, 'Too expensive');
-		TestBed.inject(CrApiService).failNext = true;
+		jest.spyOn(TestBed.inject(CrApiService), 'reject').mockImplementation(failLater);
 
 		rejectBtn(fixture).click();
+		await flush();
 		await flush();
 		fixture.detectChanges();
 
@@ -607,5 +619,242 @@ describe('CrDetailComponent reason when actions are unavailable', () => {
 		await flush();
 		fixture.detectChanges();
 		expect(text(reason(fixture))).toBe('Only change requests pending approval can be approved or rejected. This one is Approved.');
+	});
+});
+
+describe('CrDetailComponent after a failed action (re-read and reconcile, decision D4)', () => {
+	const el = (fixture: ComponentFixture<CrDetailComponent>): HTMLElement => fixture.nativeElement;
+	const text = (node: Element | null | undefined): string => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+	const approveBtn = (fixture: ComponentFixture<CrDetailComponent>) =>
+		el(fixture).querySelector('.cr-actions__approve') as HTMLButtonElement;
+	const rejectBtn = (fixture: ComponentFixture<CrDetailComponent>) =>
+		el(fixture).querySelector('.cr-actions__reject-btn') as HTMLButtonElement;
+	const reasonBox = (fixture: ComponentFixture<CrDetailComponent>) =>
+		el(fixture).querySelector('.cr-actions__reason') as HTMLTextAreaElement;
+	const typeReason = (fixture: ComponentFixture<CrDetailComponent>, value: string) => {
+		reasonBox(fixture).value = value;
+		reasonBox(fixture).dispatchEvent(new Event('input'));
+		fixture.detectChanges();
+	};
+	const checking = (fixture: ComponentFixture<CrDetailComponent>) => text(el(fixture).querySelector('.cr-actions__checking'));
+	const settle = async (fixture: ComponentFixture<CrDetailComponent>) => {
+		await flush(); // the action call settles
+		await flush(); // the re-read settles
+		fixture.detectChanges();
+	};
+
+	it('approve fails after the API applied it: shows Approved, says so honestly, emits changed and offers no retry', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const api = TestBed.inject(CrApiService);
+		const approveSpy = jest.spyOn(api, 'approve');
+		const readSpy = jest.spyOn(api, 'getChangeRequest');
+		const emitted: CrDetail[] = [];
+		fixture.componentInstance.changed.subscribe((cr) => emitted.push(cr));
+		api.failNext = true; // the mock writes APPROVED to its store, then rejects the call
+
+		approveBtn(fixture).click();
+		await settle(fixture);
+
+		expect(approveSpy).toHaveBeenCalledTimes(1);
+		expect(readSpy).toHaveBeenCalledTimes(1);
+		expect(readSpy).toHaveBeenCalledWith(users.approver, 'CR-1');
+		expect(text(el(fixture).querySelector('.cr-status'))).toBe('Approved');
+		expect(text(el(fixture).querySelector('.cr-actions__success'))).toBe(
+			'Your approval went through, even though the response reported an error.',
+		);
+		expect(el(fixture).querySelector('.cr-actions__error')).toBeNull();
+		expect(checking(fixture)).toBe('');
+		expect(approveBtn(fixture).disabled).toBe(true);
+		expect(el(fixture).querySelector('.cr-actions__reject')).toBeNull();
+		expect(emitted.map((cr) => cr.status)).toEqual(['APPROVED']);
+		const actions = Array.from(el(fixture).querySelectorAll('.cr-timeline__entry')).map((e) => e.getAttribute('data-action'));
+		expect(actions).toEqual(['CREATE', 'SUBMIT', 'SEND_FOR_APPROVAL', 'APPROVE']); // exactly one APPROVE
+
+		await fixture.componentInstance.approve(); // a direct call is refused too
+		expect(approveSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('reject fails after the API applied it: shows Rejected and clears the reason', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const api = TestBed.inject(CrApiService);
+		typeReason(fixture, 'Too expensive');
+		api.failNext = true;
+
+		rejectBtn(fixture).click();
+		await settle(fixture);
+
+		expect(text(el(fixture).querySelector('.cr-status'))).toBe('Rejected');
+		expect(text(el(fixture).querySelector('.cr-actions__success'))).toBe(
+			'Your rejection went through, even though the response reported an error.',
+		);
+		expect(fixture.componentInstance.rejectControl.value).toBe('');
+		expect(fixture.componentInstance.rejectControl.enabled).toBe(true);
+	});
+
+	it('approve fails and was NOT applied: stays Pending, keeps the error, re-enables the actions, emits nothing', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const api = TestBed.inject(CrApiService);
+		jest.spyOn(api, 'approve').mockImplementation(failLater); // the store is untouched
+		const emitted: CrDetail[] = [];
+		fixture.componentInstance.changed.subscribe((cr) => emitted.push(cr));
+
+		approveBtn(fixture).click();
+		await settle(fixture);
+
+		expect(text(el(fixture).querySelector('.cr-status'))).toBe('Pending approval');
+		expect(text(el(fixture).querySelector('.cr-actions__error'))).toBe("Couldn't approve this change request: Network error");
+		expect(text(el(fixture).querySelector('.cr-actions__success'))).toBe('');
+		expect(checking(fixture)).toBe('');
+		expect(approveBtn(fixture).disabled).toBe(false);
+		expect(emitted).toEqual([]);
+	});
+
+	it('keeps the CR, the error and the actions locked while the re-read is in flight', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const api = TestBed.inject(CrApiService);
+		typeReason(fixture, 'Too expensive');
+		const reread = deferred<CrDetail>();
+		jest.spyOn(api, 'approve').mockImplementation(failLater);
+		jest.spyOn(api, 'getChangeRequest').mockReturnValue(reread.promise);
+
+		approveBtn(fixture).click();
+		await flush();
+		fixture.detectChanges();
+
+		expect(text(el(fixture).querySelector('.cr-detail__header h2'))).toBe('Add 1 unit of SKU-A');
+		expect(el(fixture).querySelector('.cr-detail__loading')).toBeNull(); // not a full reload
+		expect(text(el(fixture).querySelector('.cr-actions__error'))).toBe("Couldn't approve this change request: Network error");
+		expect(checking(fixture)).toBe('Checking the latest status…');
+		expect(el(fixture).querySelector('.cr-actions__checking')?.getAttribute('role')).toBe('status');
+		expect(el(fixture).querySelector('.cr-actions')?.getAttribute('aria-busy')).toBe('true');
+		expect(approveBtn(fixture).disabled).toBe(true);
+		expect(rejectBtn(fixture).disabled).toBe(true);
+		expect(reasonBox(fixture).disabled).toBe(true);
+		expect(text(approveBtn(fixture))).toBe('Approve'); // not "Approving…": that call is over
+
+		reread.resolve({ ...details['CR-1'] });
+		await flush();
+		fixture.detectChanges();
+		expect(checking(fixture)).toBe('');
+		expect(approveBtn(fixture).disabled).toBe(false);
+		expect(reasonBox(fixture).value).toBe('Too expensive');
+		expect(reasonBox(fixture).disabled).toBe(false);
+	});
+
+	it('refuses a direct approve() or reject() while the re-read is in flight', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const api = TestBed.inject(CrApiService);
+		const approveSpy = jest.spyOn(api, 'approve').mockImplementation(failLater);
+		const rejectSpy = jest.spyOn(api, 'reject');
+		jest.spyOn(api, 'getChangeRequest').mockReturnValue(deferred<CrDetail>().promise);
+		fixture.componentInstance.rejectControl.setValue('Too expensive');
+
+		void fixture.componentInstance.approve();
+		await flush();
+		await fixture.componentInstance.approve();
+		await fixture.componentInstance.reject();
+
+		expect(approveSpy).toHaveBeenCalledTimes(1);
+		expect(rejectSpy).not.toHaveBeenCalled();
+	});
+
+	it('when the re-read fails too: keeps the error, says it cannot confirm, stays locked and offers Reload', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const api = TestBed.inject(CrApiService);
+		jest.spyOn(api, 'approve').mockImplementation(failLater);
+		const readSpy = jest.spyOn(api, 'getChangeRequest').mockImplementationOnce(failLater);
+		const emitted: CrDetail[] = [];
+		fixture.componentInstance.changed.subscribe((cr) => emitted.push(cr));
+
+		approveBtn(fixture).click();
+		await settle(fixture);
+
+		expect(text(el(fixture).querySelector('.cr-actions__error'))).toBe("Couldn't approve this change request: Network error");
+		const unconfirmed = el(fixture).querySelector('.cr-actions__unconfirmed');
+		expect(unconfirmed?.getAttribute('role')).toBe('alert');
+		expect(text(unconfirmed?.querySelector('p'))).toBe("We couldn't confirm the latest status. Reload before trying again.");
+		expect(checking(fixture)).toBe('');
+		expect(approveBtn(fixture).disabled).toBe(true);
+		expect(rejectBtn(fixture).disabled).toBe(true);
+		expect(reasonBox(fixture).disabled).toBe(true);
+		expect(el(fixture).querySelector('.cr-actions')?.getAttribute('aria-busy')).toBe('false');
+		expect(emitted).toEqual([]);
+
+		// Reload is a full load(): it resets the action state and shows the real CR.
+		(unconfirmed?.querySelector('.cr-actions__reload') as HTMLButtonElement).click();
+		fixture.detectChanges();
+		expect(el(fixture).querySelector('.cr-detail__loading')).not.toBeNull();
+		await flush();
+		fixture.detectChanges();
+		expect(readSpy).toHaveBeenCalledTimes(2);
+		expect(el(fixture).querySelector('.cr-actions__error')).toBeNull();
+		expect(el(fixture).querySelector('.cr-actions__unconfirmed')).toBeNull();
+		expect(approveBtn(fixture).disabled).toBe(false);
+	});
+
+	it('when failNext hits the approve and the re-read fails as well, Reload shows that the approval was applied', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const api = TestBed.inject(CrApiService);
+		const realRead = api.getChangeRequest.bind(api);
+		jest
+			.spyOn(api, 'getChangeRequest')
+			.mockImplementationOnce(failLater)
+			.mockImplementation((user, id) => realRead(user, id));
+		api.failNext = true;
+
+		approveBtn(fixture).click();
+		await settle(fixture);
+		expect(text(el(fixture).querySelector('.cr-status'))).toBe('Pending approval'); // stale, but locked
+		expect(approveBtn(fixture).disabled).toBe(true);
+
+		(el(fixture).querySelector('.cr-actions__reload') as HTMLButtonElement).click();
+		await flush();
+		fixture.detectChanges();
+		expect(text(el(fixture).querySelector('.cr-status'))).toBe('Approved');
+		expect(approveBtn(fixture).disabled).toBe(true);
+	});
+});
+
+describe('CrDetailComponent switching CR during a re-read', () => {
+	it('ignores the re-read result of the previous CR', async () => {
+		TestBed.configureTestingModule({
+			imports: [HostComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		const api = TestBed.inject(CrApiService);
+		const host = TestBed.createComponent(HostComponent);
+		const detail = (): CrDetailComponent => host.debugElement.query(By.directive(CrDetailComponent)).componentInstance;
+		const title = (): string | undefined => host.nativeElement.querySelector('.cr-detail__header h2')?.textContent?.trim();
+		host.detectChanges();
+		await flush();
+		host.detectChanges();
+
+		const reread = deferred<CrDetail>();
+		jest.spyOn(api, 'approve').mockImplementation(failLater);
+		const realRead = api.getChangeRequest.bind(api);
+		jest.spyOn(api, 'getChangeRequest').mockImplementation((user, id) => (id === 'CR-1' ? reread.promise : realRead(user, id)));
+		const emitted: CrDetail[] = [];
+		detail().changed.subscribe((cr) => emitted.push(cr));
+
+		(host.nativeElement.querySelector('.cr-actions__approve') as HTMLButtonElement).click();
+		await flush();
+		expect(detail().action.status).toBe('reconciling');
+
+		host.componentInstance.id = 'CR-2';
+		host.detectChanges();
+		await flush();
+		host.detectChanges();
+		expect(title()).toBe('Replace SKU-B supplier');
+
+		reread.resolve({ ...details['CR-1'], status: 'APPROVED' }); // the late CR-1 re-read
+		await flush();
+		host.detectChanges();
+
+		expect(title()).toBe('Replace SKU-B supplier');
+		expect(detail().action).toEqual({ status: 'idle' });
+		expect(host.nativeElement.querySelector('.cr-actions__success')?.textContent?.trim()).toBe('');
+		expect(host.nativeElement.querySelector('.cr-actions__error')).toBeNull();
+		expect(emitted).toEqual([]);
 	});
 });
