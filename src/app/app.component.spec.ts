@@ -64,3 +64,59 @@ describe('AppComponent user switch', () => {
 		expect(el(fixture).querySelector('.app-no-selection')).not.toBeNull();
 	});
 });
+
+describe('AppComponent list refresh after an action', () => {
+	const el = (fixture: ComponentFixture<AppComponent>): HTMLElement => fixture.nativeElement;
+	const listRow = (fixture: ComponentFixture<AppComponent>, id: string): HTMLTableRowElement | undefined =>
+		Array.from(el(fixture).querySelectorAll('.cr-list__row') as NodeListOf<HTMLTableRowElement>).find(
+			(row) => (row.querySelector('td')?.textContent ?? '').trim() === id,
+		);
+	const approve = async (fixture: ComponentFixture<AppComponent>): Promise<void> => {
+		(el(fixture).querySelector('.cr-actions__approve') as HTMLButtonElement).click();
+		await settle(fixture);
+	};
+	const chooseStatus = (fixture: ComponentFixture<AppComponent>, status: string): void => {
+		const select = el(fixture).querySelector('.cr-list__filter') as HTMLSelectElement;
+		select.value = status;
+		select.dispatchEvent(new Event('change'));
+		fixture.detectChanges();
+	};
+
+	it('shows the new status in the list row after Approve, keeping the selection and without reloading the list', async () => {
+		const fixture = await renderShell();
+		const listSpy = jest.spyOn(TestBed.inject(CrApiService), 'listChangeRequests');
+		expect(listRow(fixture, 'CR-1')?.querySelector('.cr-status')?.textContent?.trim()).toBe('Pending approval');
+
+		await approve(fixture);
+
+		const row = listRow(fixture, 'CR-1');
+		expect(row?.querySelector('.cr-status')?.textContent?.trim()).toBe('Approved');
+		expect(row?.classList).toContain('cr-list__row--selected');
+		expect(listSpy).not.toHaveBeenCalled();
+	});
+
+	it('keeps the status filter applied: an approved CR leaves the Pending approval view', async () => {
+		const fixture = await renderShell();
+		chooseStatus(fixture, 'PENDING_APPROVAL');
+		expect(listRow(fixture, 'CR-1')).toBeDefined();
+
+		await approve(fixture);
+
+		expect((el(fixture).querySelector('.cr-list__filter') as HTMLSelectElement).value).toBe('PENDING_APPROVAL');
+		expect(listRow(fixture, 'CR-1')).toBeUndefined();
+		expect(el(fixture).querySelector('.cr-list__filtered-empty')?.textContent).toContain('Pending approval');
+
+		chooseStatus(fixture, 'APPROVED');
+		expect(listRow(fixture, 'CR-1')).toBeDefined();
+	});
+
+	it('also updates the row when the approve call failed but the re-read shows it was applied', async () => {
+		const fixture = await renderShell();
+		TestBed.inject(CrApiService).failNext = true;
+
+		await approve(fixture);
+		await settle(fixture); // the reconcile re-read
+
+		expect(listRow(fixture, 'CR-1')?.querySelector('.cr-status')?.textContent?.trim()).toBe('Approved');
+	});
+});
