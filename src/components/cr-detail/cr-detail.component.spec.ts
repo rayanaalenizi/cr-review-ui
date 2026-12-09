@@ -639,12 +639,50 @@ describe('CrDetailComponent reason when actions are unavailable', () => {
 		expect(approveBtn(fixture).getAttribute('aria-describedby')).toBeNull();
 	});
 
-	it('explains the new status after a successful approve', async () => {
+	it('after a successful approve shows only the success notice, which also describes the disabled Approve', async () => {
 		const fixture = await render(users.approver, 'CR-1');
 		approveBtn(fixture).click();
 		await flush();
 		fixture.detectChanges();
+		expect(reason(fixture)).toBeNull();
+		expect(approveBtn(fixture).disabled).toBe(true);
+		expect(approveBtn(fixture).getAttribute('aria-describedby')).toBe('cr-actions-success');
+		expect(text(fixture.nativeElement.querySelector('#cr-actions-success'))).toBe('Change request approved.');
+	});
+
+	it('after a successful reject shows only the success notice', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		fixture.componentInstance.rejectControl.setValue('Too expensive');
+		await fixture.componentInstance.reject();
+		fixture.detectChanges();
+		expect(reason(fixture)).toBeNull();
+		expect(text(fixture.nativeElement.querySelector('.cr-actions__success'))).toBe('Change request rejected.');
+	});
+
+	it('after a failed approve that turned out to be applied shows only the reconciled notice', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		TestBed.inject(CrApiService).failNext = true; // the mock applies the approve, then rejects the call
+		approveBtn(fixture).click();
+		await flush();
+		await flush();
+		fixture.detectChanges();
+		expect(text(fixture.nativeElement.querySelector('.cr-actions__success'))).toBe(
+			'Your approval went through, even though the response reported an error.',
+		);
+		expect(reason(fixture)).toBeNull();
+	});
+
+	it('shows the status reason again when the decided CR is loaded afresh', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		approveBtn(fixture).click();
+		await flush();
+		fixture.detectChanges();
+
+		await fixture.componentInstance.load();
+		fixture.detectChanges();
+
 		expect(text(reason(fixture))).toBe('Only change requests pending approval can be approved or rejected. This one is Approved.');
+		expect(approveBtn(fixture).getAttribute('aria-describedby')).toBe('cr-actions-unavailable');
 	});
 });
 

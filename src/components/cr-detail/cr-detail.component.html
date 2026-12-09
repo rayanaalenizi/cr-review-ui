@@ -154,7 +154,13 @@
 					<h3>Decision</h3>
 				</div>
 				<!-- Always rendered, so screen readers announce the message when it appears; empty ones take no room. -->
-				<p class="cr-actions__success callout" [class.callout--empty]="!actionSuccess" role="status" [attr.data-tone]="actionSuccessTone">
+				<p
+					id="cr-actions-success"
+					class="cr-actions__success callout"
+					[class.callout--empty]="!actionSuccess"
+					role="status"
+					[attr.data-tone]="actionSuccessTone"
+				>
 					{{ actionSuccess }}
 				</p>
 				<p *ngIf="actionError" class="cr-actions__error callout" data-tone="danger" role="alert">{{ actionError }}</p>
@@ -174,7 +180,7 @@
 						class="cr-actions__approve btn btn--primary"
 						[class.btn--busy]="approveBusy"
 						[disabled]="!canApprove || actionsLocked"
-						[attr.aria-describedby]="unavailableReason ? 'cr-actions-unavailable' : null"
+						[attr.aria-describedby]="approveDescribedBy"
 						(click)="approve()"
 					>
 						<span *ngIf="approveBusy" class="spinner" aria-hidden="true"></span>
@@ -182,7 +188,8 @@
 					</button>
 					<span *ngIf="canApprove" class="cr-actions__hint">Accepts the change as proposed.</span>
 				</div>
-				<p *ngIf="unavailableReason as reason" id="cr-actions-unavailable" class="cr-actions__unavailable callout" data-tone="neutral">
+				<!-- Not shown right after a decision: the notice above already records it. -->
+				<p *ngIf="unavailableNotice as reason" id="cr-actions-unavailable" class="cr-actions__unavailable callout" data-tone="neutral">
 					{{ reason }}
 				</p>
 
