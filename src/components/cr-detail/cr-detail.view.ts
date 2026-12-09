@@ -7,9 +7,8 @@ export interface DiffRowView extends DiffRow {
 	baselineLineTotal: number | null;
 	proposedLineTotal: number | null;
 	changed: Record<LineItemField, boolean>;
-	/** Badge text and decorative icon for the kind of change, e.g. 'Changed' and a pencil. */
+	/** Badge text for the kind of change, e.g. 'Changed'. The template draws a matching SVG icon next to it. */
 	kindLabel: string;
-	kindIcon: string;
 }
 
 /** An audit entry plus a human-readable label for its action. */
@@ -101,7 +100,6 @@ function toRowView(row: DiffRow): DiffRowView {
 			description: fields.includes('description'),
 		},
 		kindLabel: DIFF_KINDS[row.kind].label,
-		kindIcon: DIFF_KINDS[row.kind].icon,
 	};
 }
 

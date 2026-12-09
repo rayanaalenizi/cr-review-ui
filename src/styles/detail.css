@@ -198,18 +198,22 @@
 	font-size: var(--text-xs);
 	white-space: nowrap;
 }
-/* Kind of change: a left bar on the row plus a badge with icon and text. */
+/* Kind of change: a left bar on the row plus a badge with icon and text. The bar color is a custom
+   property so the stacked phone layout can draw it on the whole card instead of the first cell. */
+.cr-diff__row {
+	--row-accent: transparent;
+}
+.cr-diff__row[data-kind='added'] {
+	--row-accent: var(--success-solid);
+}
+.cr-diff__row[data-kind='removed'] {
+	--row-accent: var(--danger-solid);
+}
+.cr-diff__row[data-kind='changed'] {
+	--row-accent: #d08a1e;
+}
 .cr-diff__row td:first-child {
-	box-shadow: inset 3px 0 0 transparent;
-}
-.cr-diff__row[data-kind='added'] td:first-child {
-	box-shadow: inset 3px 0 0 var(--success-solid);
-}
-.cr-diff__row[data-kind='removed'] td:first-child {
-	box-shadow: inset 3px 0 0 var(--danger-solid);
-}
-.cr-diff__row[data-kind='changed'] td:first-child {
-	box-shadow: inset 3px 0 0 #d08a1e;
+	box-shadow: inset 3px 0 0 var(--row-accent);
 }
 .cr-diff__row[data-kind='added'] {
 	background: #f6fcf8;
@@ -234,19 +238,26 @@
 	font-weight: var(--weight-semibold);
 	white-space: nowrap;
 }
+/* A filled circle in the badge's color with a white line icon (+, minus, pencil, =) drawn as SVG:
+   text glyphs such as the pencil character render differently per font and can look like a "no entry" sign. */
 .cr-kind__icon {
 	display: inline-flex;
+	flex: none;
 	align-items: center;
 	justify-content: center;
 	width: 1rem;
 	height: 1rem;
 	border-radius: 50%;
 	background: currentColor;
-	font-weight: var(--weight-bold);
-	line-height: 1;
 }
-.cr-kind__icon > span {
-	color: var(--gray-0);
+.cr-kind__icon svg {
+	width: 0.875rem;
+	height: 0.875rem;
+	fill: none;
+	stroke: var(--gray-0);
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
 }
 .cr-kind[data-kind='added'] {
 	border-color: var(--success-border);
@@ -346,6 +357,86 @@ ins.cr-diff__field--changed {
 }
 .cr-diff__totals th {
 	text-align: right;
+}
+
+/* Phones: the diff card is too narrow for four columns (the After column started off-screen), so each
+   row becomes a stacked card: item and kind badge on top, then Before and After as labelled lines.
+   Same table and DOM (tests and screen-reader text unchanged); only the display changes. The labels
+   come from each cell's data-label. The column headers are hidden visually but kept for screen readers. */
+@container cr-diff (max-width: 30rem) {
+	.cr-diff__table {
+		display: block;
+		min-width: 0;
+	}
+	.cr-diff__table thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+	.cr-diff__table tbody,
+	.cr-diff__table tfoot {
+		display: block;
+	}
+	.cr-diff__table tr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: var(--space-1) var(--space-3);
+		padding: var(--space-3);
+		border-bottom: 1px solid var(--color-border);
+	}
+	.cr-diff__row {
+		box-shadow: inset 3px 0 0 var(--row-accent);
+	}
+	.cr-diff__table th,
+	.cr-diff__table td {
+		display: block;
+		padding: 0;
+		border: 0;
+	}
+	.cr-diff__row td:first-child {
+		box-shadow: none;
+	}
+	.cr-diff__item {
+		flex: 1 1 8rem;
+		min-width: 0;
+	}
+	/* Before and After: label in a fixed first column, the values in the second. */
+	.cr-diff__table td[data-label] {
+		display: grid;
+		flex: 1 1 100%;
+		grid-template-columns: 4rem minmax(0, 1fr);
+		column-gap: var(--space-2);
+		white-space: normal;
+	}
+	.cr-diff__table td[data-label]::before {
+		content: attr(data-label);
+		grid-row: 1 / span 2;
+		color: var(--color-text-muted);
+		font-size: var(--text-xs);
+		font-weight: var(--weight-semibold);
+		letter-spacing: 0.04em;
+		line-height: 1.7;
+		text-transform: uppercase;
+	}
+	.cr-diff__table td[data-label] > * {
+		grid-column: 2;
+	}
+	.cr-diff__totals th {
+		flex: 1 1 100%;
+		text-align: left;
+	}
+	.cr-diff__totals th,
+	.cr-diff__totals td {
+		border: 0;
+	}
+	.cr-diff__table tfoot tr {
+		border-top: 2px solid var(--color-border-strong);
+		border-bottom: 0;
+	}
 }
 
 /* ---------- Decision panel and timeline sit side by side on wide screens ---------- */

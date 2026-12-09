@@ -153,6 +153,28 @@ export class CrDetailComponent implements OnInit, OnChanges {
 		return cr ? actionUnavailableReason(this.session.user, cr) : null;
 	}
 
+	/**
+	 * True right after a decision was recorded in this pane: the action succeeded, or a failed one was
+	 * re-read and the CR had changed. The notice above Approve already says what happened.
+	 */
+	get decisionRecorded(): boolean {
+		return this.action.status === 'succeeded' || this.action.status === 'reconciled';
+	}
+
+	/**
+	 * The reason line under Approve. Hidden right after a decision: "Only change requests pending
+	 * approval…" next to "Change request approved." reads like an error. Every other case keeps it.
+	 */
+	get unavailableNotice(): string | null {
+		return this.decisionRecorded ? null : this.unavailableReason;
+	}
+
+	/** What describes the disabled Approve: the reason line, or after a decision the notice that records it. */
+	get approveDescribedBy(): string | null {
+		if (this.unavailableNotice) return 'cr-actions-unavailable';
+		return this.decisionRecorded ? 'cr-actions-success' : null;
+	}
+
 	fmt(amount: number): string {
 		return this.detail ? formatMoney(amount, this.detail.currency) : String(amount);
 	}

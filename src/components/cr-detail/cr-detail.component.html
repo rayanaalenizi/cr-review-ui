@@ -62,7 +62,9 @@
 				<h3 id="cr-diff-heading">Proposed changes</h3>
 				<p class="cr-section__meta cr-diff__summary">{{ v.diffSummary }}</p>
 			</div>
-			<!-- On narrow screens the table scrolls sideways; the region is focusable so keyboards can scroll it. -->
+			<!-- On phones (a narrow diff card) each row is restyled as a stacked card whose Before/After cells
+			     show their data-label, so nothing needs sideways scrolling. The scroll region stays as a fallback
+			     and is focusable so keyboards can scroll it if it ever overflows. -->
 			<div class="cr-diff__scroll" role="region" aria-labelledby="cr-diff-heading" tabindex="0">
 				<table class="cr-diff__table">
 					<thead>
@@ -88,13 +90,19 @@
 								</span>
 							</td>
 							<td class="cr-diff__kind">
+								<!-- Icon (decoration, drawn as SVG so it reads at 16px) plus the kind in words. -->
 								<span class="cr-kind" [attr.data-kind]="row.kind"
-									><span class="cr-kind__icon" aria-hidden="true"
-										><span>{{ row.kindIcon }}</span></span
+									><span class="cr-kind__icon" aria-hidden="true" [ngSwitch]="row.kind">
+										<svg viewBox="0 0 16 16" focusable="false">
+											<path *ngSwitchCase="'added'" d="M8 4v8M4 8h8" />
+											<path *ngSwitchCase="'removed'" d="M4 8h8" />
+											<path *ngSwitchCase="'changed'" d="M4 12l.6-2.6L10 4l2 2-5.4 5.4L4 12zM8.6 5.4l2 2" />
+											<path *ngSwitchDefault d="M4.5 6.5h7M4.5 9.5h7" />
+										</svg> </span
 									>{{ row.kindLabel }}</span
 								>
 							</td>
-							<td class="cr-diff__before">
+							<td class="cr-diff__before" data-label="Before">
 								<ng-container *ngIf="row.baseline as b; else none">
 									<!-- Quantity × price on one line, = line total below it. The space before = sits inside the span. -->
 									<span class="cr-diff__calc"
@@ -105,7 +113,7 @@
 									>
 								</ng-container>
 							</td>
-							<td class="cr-diff__after">
+							<td class="cr-diff__after" data-label="After">
 								<ng-container *ngIf="row.proposed as p; else none">
 									<!-- Quantity × price on one line, = line total below it. The space before = sits inside the span. -->
 									<span class="cr-diff__calc"
@@ -130,8 +138,8 @@
 					<tfoot>
 						<tr class="cr-diff__totals">
 							<th scope="row" colspan="2">Total (Δ {{ fmtSigned(v.delta) }})</th>
-							<td class="cr-diff__baseline-total">{{ fmt(v.baselineTotal) }}</td>
-							<td class="cr-diff__proposed-total">{{ fmt(v.proposedTotal) }}</td>
+							<td class="cr-diff__baseline-total" data-label="Before">{{ fmt(v.baselineTotal) }}</td>
+							<td class="cr-diff__proposed-total" data-label="After">{{ fmt(v.proposedTotal) }}</td>
 						</tr>
 					</tfoot>
 				</table>
@@ -146,7 +154,13 @@
 					<h3>Decision</h3>
 				</div>
 				<!-- Always rendered, so screen readers announce the message when it appears; empty ones take no room. -->
-				<p class="cr-actions__success callout" [class.callout--empty]="!actionSuccess" role="status" [attr.data-tone]="actionSuccessTone">
+				<p
+					id="cr-actions-success"
+					class="cr-actions__success callout"
+					[class.callout--empty]="!actionSuccess"
+					role="status"
+					[attr.data-tone]="actionSuccessTone"
+				>
 					{{ actionSuccess }}
 				</p>
 				<p *ngIf="actionError" class="cr-actions__error callout" data-tone="danger" role="alert">{{ actionError }}</p>
@@ -166,7 +180,7 @@
 						class="cr-actions__approve btn btn--primary"
 						[class.btn--busy]="approveBusy"
 						[disabled]="!canApprove || actionsLocked"
-						[attr.aria-describedby]="unavailableReason ? 'cr-actions-unavailable' : null"
+						[attr.aria-describedby]="approveDescribedBy"
 						(click)="approve()"
 					>
 						<span *ngIf="approveBusy" class="spinner" aria-hidden="true"></span>
@@ -174,7 +188,8 @@
 					</button>
 					<span *ngIf="canApprove" class="cr-actions__hint">Accepts the change as proposed.</span>
 				</div>
-				<p *ngIf="unavailableReason as reason" id="cr-actions-unavailable" class="cr-actions__unavailable callout" data-tone="neutral">
+				<!-- Not shown right after a decision: the notice above already records it. -->
+				<p *ngIf="unavailableNotice as reason" id="cr-actions-unavailable" class="cr-actions__unavailable callout" data-tone="neutral">
 					{{ reason }}
 				</p>
 
