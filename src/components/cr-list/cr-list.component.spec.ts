@@ -31,6 +31,15 @@ describe('CrListComponent', () => {
 		expect(fixture.nativeElement.querySelector('.cr-list__empty')).not.toBeNull();
 		expect(fixture.nativeElement.querySelector('.cr-list__table')).toBeNull();
 	});
+
+	it('offers Check again in the empty state, which reloads the list', async () => {
+		const fixture = await render({ id: 'x', orgCode: 'org-empty', policies: ['cr_r_o'] });
+		const listSpy = jest.spyOn(TestBed.inject(CrApiService), 'listChangeRequests');
+		(fixture.nativeElement.querySelector('.cr-list__refresh') as HTMLButtonElement).click();
+		fixture.detectChanges();
+		expect(listSpy).toHaveBeenCalledTimes(1);
+		expect(fixture.nativeElement.querySelector('.cr-list__loading')).not.toBeNull();
+	});
 });
 
 describe('filterByStatus', () => {
@@ -134,7 +143,11 @@ describe('CrListComponent loading and error states', () => {
 		fixture.detectChanges(); // ngOnInit -> load() starts
 
 		const el: HTMLElement = fixture.nativeElement;
-		expect(el.querySelector('.cr-list__loading')).not.toBeNull();
+		expect(el.querySelector('.cr-list__loading')?.textContent?.trim()).toBe('Loading change requests…');
+		expect(el.querySelector('.cr-list__loading')?.getAttribute('role')).toBe('status');
+		// Skeleton rows are decoration: hidden from assistive tech, which hears the status text instead.
+		expect(el.querySelectorAll('.cr-list__skeleton-row').length).toBe(4);
+		expect(el.querySelector('.cr-list__skeleton')?.getAttribute('aria-hidden')).toBe('true');
 		expect(el.querySelector('.cr-list')?.getAttribute('aria-busy')).toBe('true');
 		expect(el.querySelector('.cr-list__table')).toBeNull();
 
@@ -145,6 +158,7 @@ describe('CrListComponent loading and error states', () => {
 		await jest.advanceTimersByTimeAsync(1);
 		fixture.detectChanges();
 		expect(el.querySelector('.cr-list__loading')).toBeNull();
+		expect(el.querySelector('.cr-list__skeleton')).toBeNull();
 		expect(el.querySelectorAll('.cr-list__row').length).toBe(3);
 		expect(el.querySelector('.cr-list')?.getAttribute('aria-busy')).toBe('false');
 	});
@@ -229,6 +243,13 @@ describe('CrListComponent row presentation and selection', () => {
 		const delta = (id: string) => rowFor(fixture, id).querySelector('.cr-list__delta')?.textContent?.trim();
 		expect(delta('CR-1')).toBe('+USD 500.00');
 		expect(delta('CR-2')).toBe('USD 0.00');
+	});
+
+	it('marks each delta cell with its direction for the tint, matching the sign in the text', async () => {
+		const fixture = await render(users.approver);
+		const sign = (id: string) => rowFor(fixture, id).querySelector('.cr-list__delta')?.getAttribute('data-sign');
+		expect(sign('CR-1')).toBe('up');
+		expect(sign('CR-2')).toBe('zero');
 	});
 
 	it('renders a real button per row that emits select once when activated', async () => {

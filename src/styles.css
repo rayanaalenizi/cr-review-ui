@@ -5,37 +5,6 @@ td {
 	padding: 0.4rem 0.6rem;
 	border-bottom: 1px solid #eee;
 }
-.cr-list__row {
-	cursor: pointer;
-}
-.cr-list__row:hover {
-	background: #f0f6ff;
-}
-.cr-list__row--selected,
-.cr-list__row--selected:hover {
-	background: #dbe9ff;
-}
-.cr-list__open {
-	padding: 0;
-	border: 0;
-	background: none;
-	font: inherit;
-	color: inherit;
-	text-align: left;
-	text-decoration: underline;
-	cursor: pointer;
-}
-.cr-list__id,
-.cr-list__delta {
-	white-space: nowrap;
-}
-.cr-list__title {
-	overflow-wrap: break-word; /* titles wrap between words; only an over-long word is broken */
-}
-.cr-list__delta {
-	text-align: right;
-	font-variant-numeric: tabular-nums; /* digits line up across rows */
-}
 button:not(.btn) {
 	padding: 0.4rem 0.8rem;
 }
@@ -43,7 +12,8 @@ button:not(.btn):disabled {
 	opacity: 0.5;
 	cursor: not-allowed;
 }
-[role='alert'] {
+/* Detail-pane alerts until the detail styles move onto the tokens. */
+.cr-detail [role='alert'] {
 	color: #b00020;
 }
 .cr-diff__row[data-kind='changed'] {

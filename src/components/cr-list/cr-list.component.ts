@@ -4,7 +4,7 @@ import { CrApiService } from '../../api/cr-api.service';
 import { SessionService } from '../../session/session.service';
 import { CrStatus, CrSummary } from '../../models/cr.models';
 import { idle, loading, ViewState } from '../../common/view-state';
-import { formatSignedMoney } from '../../common/money.util';
+import { deltaSign, formatSignedMoney } from '../../common/money.util';
 import { statusLabel } from '../../common/status';
 
 export type StatusFilter = CrStatus | 'ALL';
@@ -62,6 +62,10 @@ export class CrListComponent implements OnInit {
 	/** Shared with the template: 'PENDING_APPROVAL' -> 'Pending approval'. */
 	readonly statusLabel = statusLabel;
 	readonly filterLabel = filterLabel;
+	/** 'up' | 'down' | 'zero' for a row's delta: drives its tint (the sign is in the text too). */
+	readonly deltaSign = deltaSign;
+	/** How many placeholder rows the loading skeleton shows. */
+	readonly skeletonRows = [1, 2, 3, 4];
 
 	/** Focus targets that always stay rendered, so focus never falls back to <body> when a button disappears. */
 	@ViewChild('heading', { static: true }) private heading?: ElementRef<HTMLElement>;
