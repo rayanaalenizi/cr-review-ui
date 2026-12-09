@@ -105,7 +105,10 @@ export class CrDetailComponent implements OnInit, OnChanges {
 		}
 	}
 
-	/** Retry from the error state: keep keyboard focus inside this pane while it reloads. */
+	/**
+	 * Full reload of the CR: Retry in the load-error state, and Reload in the unconfirmed state after a
+	 * failed action whose re-read also failed. Keyboard focus stays inside this pane while it reloads.
+	 */
 	retry(): Promise<void> {
 		this.region?.nativeElement.focus();
 		return this.load();
