@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, OnInit, SimpleChanges } from '@angular/core';
+import { Component, ElementRef, Input, OnChanges, OnInit, SimpleChanges, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { CrApiService } from '../../api/cr-api.service';
@@ -30,6 +30,9 @@ export class CrDetailComponent implements OnInit, OnChanges {
 	actionError?: string;
 	// TODO: add validation so the form is invalid until a reason is entered.
 	rejectControl = new FormControl('', { nonNullable: true });
+
+	/** The pane itself (always rendered): the focus target after Retry, while the Retry button disappears. */
+	@ViewChild('region', { static: true }) private region?: ElementRef<HTMLElement>;
 
 	/** Incremented by every load(); a response is applied only if no newer load started since. */
 	private loadSeq = 0;
@@ -65,6 +68,12 @@ export class CrDetailComponent implements OnInit, OnChanges {
 			if (seq !== this.loadSeq) return;
 			this.state = { status: 'error', data: null, error: (err as Error).message };
 		}
+	}
+
+	/** Retry from the error state: keep keyboard focus inside this pane while it reloads. */
+	retry(): Promise<void> {
+		this.region?.nativeElement.focus();
+		return this.load();
 	}
 
 	get detail(): CrDetail | null {

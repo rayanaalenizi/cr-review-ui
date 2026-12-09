@@ -1,9 +1,9 @@
-<section class="cr-detail">
+<section #region class="cr-detail" tabindex="-1" aria-label="Change request details" [attr.aria-busy]="state.status === 'loading'">
 	<p *ngIf="state.status === 'loading'" class="cr-detail__loading" role="status">Loading change request…</p>
 
 	<div *ngIf="state.status === 'error'" class="cr-detail__error" role="alert">
 		<p>Couldn't load this change request: {{ state.error }}</p>
-		<button type="button" (click)="load()">Retry</button>
+		<button type="button" class="cr-detail__retry" (click)="retry()">Retry</button>
 	</div>
 
 	<ng-container *ngIf="state.status === 'loaded' && view as v">

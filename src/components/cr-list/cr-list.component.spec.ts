@@ -104,6 +104,17 @@ describe('CrListComponent status filter', () => {
 		expect(renderedIds(fixture)).toEqual(['CR-1', 'CR-2', 'CR-3']);
 		expect(selectedOption(fixture)).toBe('ALL');
 	});
+
+	it('moves focus to the status select after Clear filter, instead of dropping it to the page', async () => {
+		const fixture = await render(users.approver);
+		chooseStatus(fixture, 'REJECTED');
+		const clear = el(fixture).querySelector('.cr-list__clear-filter') as HTMLButtonElement;
+		clear.focus();
+		clear.click();
+		fixture.detectChanges();
+		expect(el(fixture).querySelector('.cr-list__clear-filter')).toBeNull();
+		expect(document.activeElement).toBe(el(fixture).querySelector('.cr-list__filter'));
+	});
 });
 
 describe('CrListComponent loading and error states', () => {
@@ -162,6 +173,33 @@ describe('CrListComponent loading and error states', () => {
 		fixture.detectChanges();
 		expect(el.querySelector('.cr-list__error')).toBeNull();
 		expect(el.querySelectorAll('.cr-list__row').length).toBe(3);
+	});
+
+	it('keeps keyboard focus on the list heading while Retry reloads and after it succeeds', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrListComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		TestBed.inject(CrApiService).failNext = true;
+		const fixture = TestBed.createComponent(CrListComponent);
+		fixture.detectChanges();
+		await flush();
+		fixture.detectChanges();
+
+		const el: HTMLElement = fixture.nativeElement;
+		const heading = el.querySelector('.cr-list__heading');
+		const retry = el.querySelector('.cr-list__retry') as HTMLButtonElement;
+		retry.focus();
+		retry.click();
+		fixture.detectChanges();
+		expect(el.querySelector('.cr-list__retry')).toBeNull();
+		expect(document.activeElement).toBe(heading); // during loading
+
+		await flush();
+		fixture.detectChanges();
+		expect(el.querySelectorAll('.cr-list__row').length).toBe(3);
+		expect(document.activeElement).toBe(heading); // once loaded
 	});
 });
 

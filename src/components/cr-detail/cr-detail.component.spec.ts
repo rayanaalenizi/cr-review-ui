@@ -36,6 +36,38 @@ describe('CrDetailComponent', () => {
 	});
 });
 
+describe('CrDetailComponent load error', () => {
+	it('shows Retry on a failed load, and Retry keeps focus in the pane until the CR is shown', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrDetailComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		TestBed.inject(CrApiService).failNext = true;
+		const fixture = TestBed.createComponent(CrDetailComponent);
+		fixture.componentInstance.id = 'CR-1';
+		fixture.detectChanges();
+		await flush();
+		fixture.detectChanges();
+
+		const el: HTMLElement = fixture.nativeElement;
+		expect(el.querySelector('.cr-detail__error')?.textContent).toContain('Network error');
+		const retry = el.querySelector('.cr-detail__retry') as HTMLButtonElement;
+		retry.focus();
+		retry.click();
+		fixture.detectChanges();
+		const region = el.querySelector('.cr-detail');
+		expect(document.activeElement).toBe(region);
+		expect(region?.getAttribute('aria-busy')).toBe('true');
+
+		await flush();
+		fixture.detectChanges();
+		expect(el.querySelector('.cr-detail__header h2')?.textContent).toContain('Add 1 unit of SKU-A');
+		expect(document.activeElement).toBe(region);
+		expect(region?.getAttribute('aria-busy')).toBe('false');
+	});
+});
+
 describe('CrDetailComponent permission gating', () => {
 	const approveButton = (fixture: ComponentFixture<CrDetailComponent>): HTMLButtonElement =>
 		fixture.nativeElement.querySelector('.cr-actions__approve');
