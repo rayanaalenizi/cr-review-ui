@@ -97,23 +97,43 @@
 		</section>
 
 		<!-- Actions -->
-		<section class="cr-actions">
+		<section class="cr-actions" aria-label="Decision" [attr.aria-busy]="submitting || checking">
+			<!-- Always rendered, so screen readers announce the message when it appears. -->
+			<p class="cr-actions__success" role="status">{{ actionSuccess }}</p>
 			<p *ngIf="actionError" class="cr-actions__error" role="alert">{{ actionError }}</p>
+			<p class="cr-actions__checking" role="status">{{ checkingMessage }}</p>
+			<div *ngIf="unconfirmed" class="cr-actions__unconfirmed" role="alert">
+				<p>{{ unconfirmedMessage }}</p>
+				<button type="button" class="cr-actions__reload" (click)="retry()">Reload</button>
+			</div>
 
-			<button type="button" class="cr-actions__approve" [disabled]="!canApprove || submitting" (click)="approve()">
-				Approve
+			<button
+				type="button"
+				class="cr-actions__approve"
+				[disabled]="!canApprove || actionsLocked"
+				[attr.aria-describedby]="unavailableReason ? 'cr-actions-unavailable' : null"
+				(click)="approve()"
+			>
+				{{ approveLabel }}
 			</button>
+			<p *ngIf="unavailableReason as reason" id="cr-actions-unavailable" class="cr-actions__unavailable">{{ reason }}</p>
 
 			<div class="cr-actions__reject" *ngIf="canReject">
 				<label>
 					Reason for rejection
-					<textarea class="cr-actions__reason" [formControl]="rejectControl"></textarea>
+					<textarea
+						class="cr-actions__reason"
+						[formControl]="rejectControl"
+						[attr.aria-invalid]="reasonError ? 'true' : null"
+						[attr.aria-describedby]="reasonDescribedBy"
+					></textarea>
 				</label>
-				<p *ngIf="rejectControl.invalid && rejectControl.touched" class="cr-actions__reason-error" role="alert">
-					Please enter a reason.
+				<p id="cr-reject-reason-count" class="cr-actions__reason-count" [class.cr-actions__reason-count--over]="rejectControl.value.length > reasonMax">
+					{{ rejectControl.value.length }} / {{ reasonMax }} characters
 				</p>
-				<button type="button" class="cr-actions__reject-btn" [disabled]="!canReject || submitting || rejectControl.invalid" (click)="reject()">
-					Reject
+				<p *ngIf="reasonError" id="cr-reject-reason-error" class="cr-actions__reason-error" role="alert">{{ reasonError }}</p>
+				<button type="button" class="cr-actions__reject-btn" [disabled]="!canReject || actionsLocked || rejectControl.invalid" (click)="reject()">
+					{{ rejectLabel }}
 				</button>
 			</div>
 		</section>
