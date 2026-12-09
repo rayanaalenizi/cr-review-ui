@@ -240,6 +240,7 @@ describe('CrDetailComponent when the id changes', () => {
 		expect(title()).toBe('Replace SKU-B supplier');
 		expect(detail().action).toEqual({ status: 'idle' });
 		expect(host.nativeElement.querySelector('.cr-actions__success')?.textContent?.trim()).toBe('');
+		expect(host.nativeElement.querySelector('.cr-actions__success')?.hasAttribute('data-tone')).toBe(false);
 		expect(emitted).toEqual([]);
 	});
 });
@@ -273,6 +274,7 @@ describe('CrDetailComponent Approve and Reject', () => {
 		expect(actions).toEqual(['CREATE', 'SUBMIT', 'SEND_FOR_APPROVAL', 'APPROVE']);
 		expect(text(el(fixture).querySelector('.cr-actions__success'))).toBe('Change request approved.');
 		expect(el(fixture).querySelector('.cr-actions__success')?.getAttribute('role')).toBe('status');
+		expect(el(fixture).querySelector('.cr-actions__success')?.getAttribute('data-tone')).toBe('success');
 		expect(approveBtn(fixture).disabled).toBe(true);
 		expect(el(fixture).querySelector('.cr-actions__reject')).toBeNull();
 		expect(emitted.map((cr) => cr.status)).toEqual(['APPROVED']);
@@ -662,6 +664,7 @@ describe('CrDetailComponent after a failed action (re-read and reconcile, decisi
 		expect(text(el(fixture).querySelector('.cr-actions__success'))).toBe(
 			'Your approval went through, even though the response reported an error.',
 		);
+		expect(el(fixture).querySelector('.cr-actions__success')?.getAttribute('data-tone')).toBe('success');
 		expect(el(fixture).querySelector('.cr-actions__error')).toBeNull();
 		expect(checking(fixture)).toBe('');
 		expect(approveBtn(fixture).disabled).toBe(true);
@@ -689,6 +692,27 @@ describe('CrDetailComponent after a failed action (re-read and reconcile, decisi
 		);
 		expect(fixture.componentInstance.rejectControl.value).toBe('');
 		expect(fixture.componentInstance.rejectControl.enabled).toBe(true);
+	});
+
+	it('approve fails and someone else had rejected the CR: says so in a neutral info tone, not as a success', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const api = TestBed.inject(CrApiService);
+		const before = details['CR-1'];
+		const rejectedByOther: CrDetail = {
+			...before,
+			status: 'REJECTED',
+			audit: [...before.audit, { action: 'REJECT', byUserId: 'someone-else', at: '2026-12-09T10:00:00.000Z', note: 'Over budget' }],
+		};
+		jest.spyOn(api, 'approve').mockImplementation(failLater);
+		jest.spyOn(api, 'getChangeRequest').mockResolvedValue(rejectedByOther);
+
+		approveBtn(fixture).click();
+		await settle(fixture);
+
+		const notice = el(fixture).querySelector('.cr-actions__success');
+		expect(text(notice)).toBe('This change request was updated while your request was failing. It is now Rejected.');
+		expect(notice?.getAttribute('data-tone')).toBe('info');
+		expect(text(el(fixture).querySelector('.cr-status'))).toBe('Rejected');
 	});
 
 	it('approve fails and was NOT applied: stays Pending, keeps the error, re-enables the actions, emits nothing', async () => {

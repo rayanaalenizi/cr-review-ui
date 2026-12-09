@@ -16,8 +16,9 @@ import {
 	ActionState,
 	actionSuccessMessage,
 	IDLE_ACTION,
+	NoticeTone,
 	RECONCILING_MESSAGE,
-	reconcileMessage,
+	reconcileOutcome,
 	REJECT_REASON_MAX,
 	rejectReasonError,
 	actionUnavailableReason,
@@ -204,6 +205,12 @@ export class CrDetailComponent implements OnInit, OnChanges {
 		return this.action.status === 'reconciled' ? this.action.message : undefined;
 	}
 
+	/** Tone of that message: 'success' for the user's own action, 'info' when someone else changed the CR. */
+	get actionSuccessTone(): NoticeTone | null {
+		if (this.action.status === 'succeeded') return 'success';
+		return this.action.status === 'reconciled' ? this.action.tone : null;
+	}
+
 	/** "Checking the latest status…" while re-reading after a failure, for its own role="status" region. */
 	get checkingMessage(): string | undefined {
 		return this.checking ? RECONCILING_MESSAGE : undefined;
@@ -295,14 +302,14 @@ export class CrDetailComponent implements OnInit, OnChanges {
 
 		this.state = { status: 'loaded', data: buildDetailView(fresh) };
 		this.rejectControl.enable();
-		const outcome = reconcileMessage(kind, cr, fresh, user.id);
+		const outcome = reconcileOutcome(kind, cr, fresh, user.id);
 		if (outcome === null) {
 			// Unchanged: the action really did not happen, so a retry is safe. The typed reason is kept.
 			this.action = { status: 'failed', kind, message };
 			return;
 		}
 		// The CR changed: show its real state as after a success, and tell the shell so the list refreshes.
-		this.action = { status: 'reconciled', kind, message: outcome };
+		this.action = { status: 'reconciled', kind, message: outcome.message, tone: outcome.tone };
 		if (kind === 'reject') this.rejectControl.reset();
 		this.changed.emit(fresh);
 	}

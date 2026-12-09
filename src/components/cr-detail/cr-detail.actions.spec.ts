@@ -5,7 +5,7 @@ import {
 	actionSuccessMessage,
 	actionUnavailableReason,
 	IDLE_ACTION,
-	reconcileMessage,
+	reconcileOutcome,
 	rejectReasonError,
 } from './cr-detail.actions';
 import { CrDetail } from '../../models/cr.models';
@@ -62,7 +62,7 @@ describe('action messages and labels', () => {
 	});
 });
 
-describe('reconcileMessage', () => {
+describe('reconcileOutcome', () => {
 	const before = details['CR-1']; // PENDING_APPROVAL
 	const withEntry = (status: CrDetail['status'], action: string, byUserId: string): CrDetail => ({
 		...before,
@@ -71,24 +71,28 @@ describe('reconcileMessage', () => {
 	});
 
 	it('is null when the status did not change, so a retry is safe', () => {
-		expect(reconcileMessage('approve', before, { ...before }, users.approver.id)).toBeNull();
+		expect(reconcileOutcome('approve', before, { ...before }, users.approver.id)).toBeNull();
 	});
 
 	it('says the action went through when the CR has the target status and the last entry is ours', () => {
-		expect(reconcileMessage('approve', before, withEntry('APPROVED', 'APPROVE', users.approver.id), users.approver.id)).toBe(
-			'Your approval went through, even though the response reported an error.',
-		);
-		expect(reconcileMessage('reject', before, withEntry('REJECTED', 'REJECT', users.approver.id), users.approver.id)).toBe(
-			'Your rejection went through, even though the response reported an error.',
-		);
+		expect(reconcileOutcome('approve', before, withEntry('APPROVED', 'APPROVE', users.approver.id), users.approver.id)).toEqual({
+			tone: 'success',
+			message: 'Your approval went through, even though the response reported an error.',
+		});
+		expect(reconcileOutcome('reject', before, withEntry('REJECTED', 'REJECT', users.approver.id), users.approver.id)).toEqual({
+			tone: 'success',
+			message: 'Your rejection went through, even though the response reported an error.',
+		});
 	});
 
-	it('does not claim the action when someone else changed the CR', () => {
-		expect(reconcileMessage('approve', before, withEntry('APPROVED', 'APPROVE', 'someone-else'), users.approver.id)).toBe(
-			'This change request was updated while your request was failing. It is now Approved.',
-		);
-		expect(reconcileMessage('approve', before, withEntry('REJECTED', 'REJECT', 'someone-else'), users.approver.id)).toBe(
-			'This change request was updated while your request was failing. It is now Rejected.',
-		);
+	it('does not claim the action when someone else changed the CR, and reports it in a neutral info tone', () => {
+		expect(reconcileOutcome('approve', before, withEntry('APPROVED', 'APPROVE', 'someone-else'), users.approver.id)).toEqual({
+			tone: 'info',
+			message: 'This change request was updated while your request was failing. It is now Approved.',
+		});
+		expect(reconcileOutcome('approve', before, withEntry('REJECTED', 'REJECT', 'someone-else'), users.approver.id)).toEqual({
+			tone: 'info',
+			message: 'This change request was updated while your request was failing. It is now Rejected.',
+		});
 	});
 });

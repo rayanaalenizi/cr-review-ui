@@ -99,7 +99,7 @@
 		<!-- Actions -->
 		<section class="cr-actions" aria-label="Decision" [attr.aria-busy]="submitting || checking">
 			<!-- Always rendered, so screen readers announce the message when it appears. -->
-			<p class="cr-actions__success" role="status">{{ actionSuccess }}</p>
+			<p class="cr-actions__success" role="status" [attr.data-tone]="actionSuccessTone">{{ actionSuccess }}</p>
 			<p *ngIf="actionError" class="cr-actions__error" role="alert">{{ actionError }}</p>
 			<p class="cr-actions__checking" role="status">{{ checkingMessage }}</p>
 			<div *ngIf="unconfirmed" class="cr-actions__unconfirmed" role="alert">
