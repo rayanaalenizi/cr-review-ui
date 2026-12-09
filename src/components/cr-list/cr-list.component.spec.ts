@@ -89,7 +89,7 @@ describe('CrListComponent status filter', () => {
 		const fixture = await render(users.approver);
 		chooseStatus(fixture, 'REJECTED');
 		const message = el(fixture).querySelector('.cr-list__filtered-empty');
-		expect(message?.textContent).toContain('REJECTED');
+		expect(message?.textContent).toContain('“Rejected”');
 		expect(el(fixture).querySelector('.cr-list__table')).toBeNull();
 		expect(el(fixture).querySelector('.cr-list__empty')).toBeNull(); // not the "org has no CRs" state
 	});
@@ -208,6 +208,21 @@ describe('CrListComponent row presentation and selection', () => {
 		Array.from(fixture.nativeElement.querySelectorAll('.cr-list__row') as NodeListOf<HTMLTableRowElement>).find(
 			(row) => (row.querySelector('td')?.textContent ?? '').trim() === id,
 		) as HTMLTableRowElement;
+
+	it('shows a readable status label while keeping the raw status as data', async () => {
+		const fixture = await render(users.approver);
+		const status = rowFor(fixture, 'CR-1').querySelector('.cr-status');
+		expect(status?.textContent?.trim()).toBe('Pending approval');
+		expect(status?.getAttribute('data-status')).toBe('PENDING_APPROVAL');
+	});
+
+	it('labels filter options in words but keeps the raw status as their value', async () => {
+		const fixture = await render(users.approver);
+		const options = Array.from(fixture.nativeElement.querySelectorAll('.cr-list__filter option') as NodeListOf<HTMLOptionElement>);
+		const pending = options.find((o) => o.value === 'PENDING_APPROVAL');
+		expect(pending?.textContent?.trim()).toBe('Pending approval');
+		expect(options[0].textContent?.trim()).toBe('All');
+	});
 
 	it('formats each delta with currency and sign', async () => {
 		const fixture = await render(users.approver);

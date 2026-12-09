@@ -4,7 +4,7 @@
 		<label>
 			Status
 			<select #statusSelect class="cr-list__filter" (change)="onFilterChange($any($event.target).value)">
-				<option *ngFor="let s of statuses" [value]="s" [selected]="s === statusFilter">{{ s }}</option>
+				<option *ngFor="let s of statuses" [value]="s" [selected]="s === statusFilter">{{ filterLabel(s) }}</option>
 			</select>
 		</label>
 	</header>
@@ -19,17 +19,17 @@
 	<p *ngIf="state.status === 'empty'" class="cr-list__empty">No change requests to show.</p>
 
 	<div *ngIf="isFilteredEmpty" class="cr-list__filtered-empty" role="status">
-		<p>No change requests with status {{ statusFilter }}.</p>
+		<p>No change requests with status “{{ filterLabel(statusFilter) }}”.</p>
 		<button type="button" class="cr-list__clear-filter" (click)="clearFilter()">Clear filter</button>
 	</div>
 
 	<table *ngIf="state.status === 'loaded' && !isFilteredEmpty" class="cr-list__table">
 		<thead>
 			<tr>
-				<th>ID</th>
-				<th>Title</th>
-				<th>Status</th>
-				<th>Delta</th>
+				<th scope="col">ID</th>
+				<th scope="col">Title</th>
+				<th scope="col">Status</th>
+				<th scope="col" class="cr-list__delta">Delta</th>
 			</tr>
 		</thead>
 		<tbody>
@@ -41,13 +41,13 @@
 				[class.cr-list__row--selected]="cr.id === selectedId"
 				(click)="select.emit(cr.id)"
 			>
-				<td>{{ cr.id }}</td>
-				<td>
+				<td class="cr-list__id">{{ cr.id }}</td>
+				<td class="cr-list__title">
 					<button type="button" class="cr-list__open" [attr.aria-current]="cr.id === selectedId ? 'true' : null">
 						{{ cr.title }}
 					</button>
 				</td>
-				<td><span class="cr-status" [attr.data-status]="cr.status">{{ cr.status }}</span></td>
+				<td><span class="cr-status" [attr.data-status]="cr.status">{{ statusLabel(cr.status) }}</span></td>
 				<td class="cr-list__delta">{{ deltaText(cr) }}</td>
 			</tr>
 		</tbody>

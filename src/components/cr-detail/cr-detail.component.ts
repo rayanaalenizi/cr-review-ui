@@ -7,6 +7,7 @@ import { CrDetail } from '../../models/cr.models';
 import { idle, loading, ViewState } from '../../common/view-state';
 import { formatMoney, formatSignedMoney } from '../../common/money.util';
 import { canActOnCr } from '../../common/permissions';
+import { statusLabel } from '../../common/status';
 import { buildDetailView, CrDetailView, DiffRowView, TimelineItemView } from './cr-detail.view';
 
 /**
@@ -33,6 +34,8 @@ export class CrDetailComponent implements OnInit, OnChanges {
 
 	/** The pane itself (always rendered): the focus target after Retry, while the Retry button disappears. */
 	@ViewChild('region', { static: true }) private region?: ElementRef<HTMLElement>;
+
+	readonly statusLabel = statusLabel;
 
 	/** Incremented by every load(); a response is applied only if no newer load started since. */
 	private loadSeq = 0;

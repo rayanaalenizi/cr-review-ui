@@ -5,12 +5,18 @@ import { SessionService } from '../../session/session.service';
 import { CrStatus, CrSummary } from '../../models/cr.models';
 import { idle, loading, ViewState } from '../../common/view-state';
 import { formatSignedMoney } from '../../common/money.util';
+import { statusLabel } from '../../common/status';
 
 export type StatusFilter = CrStatus | 'ALL';
 
 /** Rows whose status matches `filter`; 'ALL' keeps every row. Pure, so it is unit-testable without TestBed. */
 export function filterByStatus(rows: readonly CrSummary[], filter: StatusFilter): CrSummary[] {
 	return filter === 'ALL' ? [...rows] : rows.filter((row) => row.status === filter);
+}
+
+/** Display text for a filter option: 'All' or the status label. */
+export function filterLabel(filter: StatusFilter): string {
+	return filter === 'ALL' ? 'All' : statusLabel(filter);
 }
 
 /**
@@ -32,6 +38,9 @@ export class CrListComponent implements OnInit {
 	state: ViewState<CrSummary[]> = idle();
 	statusFilter: StatusFilter = 'ALL';
 	readonly statuses: StatusFilter[] = ['ALL', 'DRAFT', 'SUBMITTED', 'PENDING_APPROVAL', 'APPROVED', 'APPLIED', 'REJECTED', 'CANCELLED'];
+	/** Shared with the template: 'PENDING_APPROVAL' -> 'Pending approval'. */
+	readonly statusLabel = statusLabel;
+	readonly filterLabel = filterLabel;
 
 	/** Focus targets that always stay rendered, so focus never falls back to <body> when a button disappears. */
 	@ViewChild('heading', { static: true }) private heading?: ElementRef<HTMLElement>;

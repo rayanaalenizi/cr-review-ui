@@ -9,7 +9,7 @@
 	<ng-container *ngIf="state.status === 'loaded' && view as v">
 		<header class="cr-detail__header">
 			<h2>{{ v.cr.title }}</h2>
-			<span class="cr-status" [attr.data-status]="v.cr.status">{{ v.cr.status }}</span>
+			<span class="cr-status" [attr.data-status]="v.cr.status">{{ statusLabel(v.cr.status) }}</span>
 			<p class="cr-detail__totals">
 				{{ fmt(v.baselineTotal) }} → {{ fmt(v.proposedTotal) }}
 				<strong class="cr-detail__delta">(Δ {{ fmtSigned(v.delta) }})</strong>
