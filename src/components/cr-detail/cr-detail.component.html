@@ -97,11 +97,13 @@
 		</section>
 
 		<!-- Actions -->
-		<section class="cr-actions">
+		<section class="cr-actions" aria-label="Decision" [attr.aria-busy]="submitting">
+			<!-- Always rendered, so screen readers announce the message when it appears. -->
+			<p class="cr-actions__success" role="status">{{ actionSuccess }}</p>
 			<p *ngIf="actionError" class="cr-actions__error" role="alert">{{ actionError }}</p>
 
 			<button type="button" class="cr-actions__approve" [disabled]="!canApprove || submitting" (click)="approve()">
-				Approve
+				{{ approveLabel }}
 			</button>
 
 			<div class="cr-actions__reject" *ngIf="canReject">
@@ -112,8 +114,8 @@
 				<p *ngIf="rejectControl.invalid && rejectControl.touched" class="cr-actions__reason-error" role="alert">
 					Please enter a reason.
 				</p>
-				<button type="button" class="cr-actions__reject-btn" [disabled]="!canReject || submitting || rejectControl.invalid" (click)="reject()">
-					Reject
+				<button type="button" class="cr-actions__reject-btn" [disabled]="!canReject || submitting || !rejectControl.value.trim()" (click)="reject()">
+					{{ rejectLabel }}
 				</button>
 			</div>
 		</section>
