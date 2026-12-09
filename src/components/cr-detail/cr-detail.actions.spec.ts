@@ -1,4 +1,15 @@
-import { actionButtonLabel, actionErrorMessage, actionSuccessMessage, IDLE_ACTION } from './cr-detail.actions';
+import { actionButtonLabel, actionErrorMessage, actionSuccessMessage, IDLE_ACTION, rejectReasonError } from './cr-detail.actions';
+
+describe('rejectReasonError', () => {
+	it('maps validator errors to one message each', () => {
+		expect(rejectReasonError(null)).toBeNull();
+		expect(rejectReasonError({ required: true })).toBe('Enter a reason for rejecting this change request.');
+		expect(rejectReasonError({ blank: true })).toBe('Enter a reason for rejecting this change request.');
+		expect(rejectReasonError({ maxlength: { requiredLength: 500, actualLength: 501 } })).toBe(
+			'Keep the reason to 500 characters or fewer.',
+		);
+	});
+});
 
 describe('action messages and labels', () => {
 	it('names the failed action and the cause', () => {

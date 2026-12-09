@@ -1,15 +1,25 @@
 import { Component, ElementRef, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CrApiService } from '../../api/cr-api.service';
 import { SessionService } from '../../session/session.service';
 import { CrDetail, ReqUser } from '../../models/cr.models';
 import { idle, loading, ViewState } from '../../common/view-state';
 import { formatMoney, formatSignedMoney } from '../../common/money.util';
 import { canActOnCr } from '../../common/permissions';
+import { notBlankValidator } from '../../common/validators';
 import { statusLabel } from '../../common/status';
 import { buildDetailView, CrDetailView, DiffRowView, TimelineItemView } from './cr-detail.view';
-import { actionButtonLabel, actionErrorMessage, ActionKind, ActionState, actionSuccessMessage, IDLE_ACTION } from './cr-detail.actions';
+import {
+	actionButtonLabel,
+	actionErrorMessage,
+	ActionKind,
+	ActionState,
+	actionSuccessMessage,
+	IDLE_ACTION,
+	REJECT_REASON_MAX,
+	rejectReasonError,
+} from './cr-detail.actions';
 
 /**
  * Change Request DETAIL page: loads a CR and renders the diff/preview, the approval timeline, and
@@ -26,7 +36,8 @@ import { actionButtonLabel, actionErrorMessage, ActionKind, ActionState, actionS
 		'.cr-diff__totals th, .cr-diff__totals td { border-top: 2px solid #ccc; }',
 		'.cr-actions__success:empty { margin: 0; }',
 		'.cr-actions__success { color: #1a6b32; }',
-		'.cr-actions__error { color: #b3261e; }',
+		'.cr-actions__error, .cr-actions__reason-error, .cr-actions__reason-count--over { color: #b3261e; }',
+		'.cr-actions__reason-count { margin: 0.25em 0; font-size: 0.875em; }',
 	],
 })
 export class CrDetailComponent implements OnInit, OnChanges {
@@ -40,8 +51,12 @@ export class CrDetailComponent implements OnInit, OnChanges {
 	state: ViewState<CrDetailView> = idle();
 	/** Approve/Reject progress. `submitting`, `actionError` and the button labels derive from it. */
 	action: ActionState = IDLE_ACTION;
-	// TODO: add validation so the form is invalid until a reason is entered.
-	rejectControl = new FormControl('', { nonNullable: true });
+	/** Rejection reason: required, not whitespace-only, at most REJECT_REASON_MAX characters. Trimmed on send. */
+	rejectControl = new FormControl('', {
+		nonNullable: true,
+		validators: [Validators.required, notBlankValidator, Validators.maxLength(REJECT_REASON_MAX)],
+	});
+	readonly reasonMax = REJECT_REASON_MAX;
 
 	/** The pane itself (always rendered): the focus target after Retry, while the Retry button disappears. */
 	@ViewChild('region', { static: true }) private region?: ElementRef<HTMLElement>;
@@ -170,9 +185,24 @@ export class CrDetailComponent implements OnInit, OnChanges {
 	}
 
 	reject(): Promise<void> {
+		if (!this.canReject || this.submitting) return Promise.resolve();
+		if (this.rejectControl.invalid) {
+			this.rejectControl.markAsTouched(); // a submit attempt shows the error even before a blur
+			return Promise.resolve();
+		}
 		const reason = this.rejectControl.value.trim();
-		if (!this.canReject || !reason) return Promise.resolve();
 		return this.runAction('reject', (user, cr) => this.api.reject(user, cr.id, new Date().toISOString(), reason));
+	}
+
+	/** Error text for the reason, shown once the field was touched (blur) or a reject was attempted. */
+	get reasonError(): string | null {
+		const control = this.rejectControl;
+		return control.touched && control.invalid ? rejectReasonError(control.errors) : null;
+	}
+
+	/** Ids of the texts that describe the reason field: the error (when shown) and the character counter. */
+	get reasonDescribedBy(): string {
+		return this.reasonError ? 'cr-reject-reason-error cr-reject-reason-count' : 'cr-reject-reason-count';
 	}
 
 	/**

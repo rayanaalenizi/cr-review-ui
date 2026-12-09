@@ -488,3 +488,88 @@ describe('CrDetailComponent diff, totals and timeline', () => {
 		expect(diffRows(fixture)[0]).toBe(firstRowBefore);
 	});
 });
+
+describe('CrDetailComponent rejection reason', () => {
+	const el = (fixture: ComponentFixture<CrDetailComponent>): HTMLElement => fixture.nativeElement;
+	const text = (node: Element | null | undefined): string => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+	const rejectBtn = (fixture: ComponentFixture<CrDetailComponent>) =>
+		el(fixture).querySelector('.cr-actions__reject-btn') as HTMLButtonElement;
+	const reasonBox = (fixture: ComponentFixture<CrDetailComponent>) =>
+		el(fixture).querySelector('.cr-actions__reason') as HTMLTextAreaElement;
+	const reasonError = (fixture: ComponentFixture<CrDetailComponent>) => el(fixture).querySelector('.cr-actions__reason-error');
+	const typeReason = (fixture: ComponentFixture<CrDetailComponent>, value: string) => {
+		reasonBox(fixture).value = value;
+		reasonBox(fixture).dispatchEvent(new Event('input'));
+		fixture.detectChanges();
+	};
+	const blurReason = (fixture: ComponentFixture<CrDetailComponent>) => {
+		reasonBox(fixture).dispatchEvent(new Event('blur'));
+		fixture.detectChanges();
+	};
+
+	it('disables Reject until a non-blank reason is entered', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		expect(rejectBtn(fixture).disabled).toBe(true);
+		typeReason(fixture, '   ');
+		expect(rejectBtn(fixture).disabled).toBe(true);
+		typeReason(fixture, 'Too expensive');
+		expect(rejectBtn(fixture).disabled).toBe(false);
+	});
+
+	it('shows no error while typing, and the error once a blank reason is blurred', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		typeReason(fixture, '   ');
+		expect(reasonError(fixture)).toBeNull();
+		expect(reasonBox(fixture).getAttribute('aria-invalid')).toBeNull();
+
+		blurReason(fixture);
+		expect(text(reasonError(fixture))).toBe('Enter a reason for rejecting this change request.');
+		expect(reasonBox(fixture).getAttribute('aria-invalid')).toBe('true');
+		expect(reasonBox(fixture).getAttribute('aria-describedby')).toBe('cr-reject-reason-error cr-reject-reason-count');
+		expect(reasonError(fixture)?.id).toBe('cr-reject-reason-error');
+	});
+
+	it('does not call the API for a whitespace-only reason, and shows the error after the attempt', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const spy = jest.spyOn(TestBed.inject(CrApiService), 'reject');
+		typeReason(fixture, '  \n ');
+
+		await fixture.componentInstance.reject();
+		fixture.detectChanges();
+
+		expect(spy).not.toHaveBeenCalled();
+		expect(text(reasonError(fixture))).toBe('Enter a reason for rejecting this change request.');
+	});
+
+	it('counts characters and rejects a reason over 500 characters', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const counter = () => el(fixture).querySelector('#cr-reject-reason-count');
+		expect(text(counter())).toBe('0 / 500 characters');
+		expect(reasonBox(fixture).getAttribute('aria-describedby')).toBe('cr-reject-reason-count');
+
+		typeReason(fixture, 'x'.repeat(500));
+		expect(text(counter())).toBe('500 / 500 characters');
+		expect(rejectBtn(fixture).disabled).toBe(false);
+
+		typeReason(fixture, 'x'.repeat(501));
+		blurReason(fixture);
+		expect(text(counter())).toBe('501 / 500 characters');
+		expect(counter()?.classList).toContain('cr-actions__reason-count--over');
+		expect(rejectBtn(fixture).disabled).toBe(true);
+		expect(text(reasonError(fixture))).toBe('Keep the reason to 500 characters or fewer.');
+	});
+
+	it('clears the reason and its error state after a successful reject', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		typeReason(fixture, 'Too expensive');
+		blurReason(fixture);
+
+		rejectBtn(fixture).click();
+		await flush();
+		fixture.detectChanges();
+
+		expect(fixture.componentInstance.rejectControl.value).toBe('');
+		expect(fixture.componentInstance.rejectControl.touched).toBe(false);
+		expect(fixture.componentInstance.reasonError).toBeNull();
+	});
+});

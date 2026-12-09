@@ -27,7 +27,18 @@ export function actionSuccessMessage(kind: ActionKind): string {
 	return `Change request ${DONE[kind]}.`;
 }
 
-/** Button label: the busy label while that action is in flight, otherwise the idle label. */
+/** Longest rejection reason we accept, in characters. */
+export const REJECT_REASON_MAX = 500;
+
+/** The message for an invalid rejection reason, or null if the errors object has none we know. */
+export function rejectReasonError(errors: Record<string, unknown> | null): string | null {
+	if (!errors) return null;
+	if (errors['required'] || errors['blank']) return 'Enter a reason for rejecting this change request.';
+	if (errors['maxlength']) return `Keep the reason to ${REJECT_REASON_MAX} characters or fewer.`;
+	return null;
+}
+
+/** Button label:the busy label while that action is in flight, otherwise the idle label. */
 export function actionButtonLabel(kind: ActionKind, state: ActionState, idleLabel: string): string {
 	return state.status === 'submitting' && state.kind === kind ? BUSY_LABEL[kind] : idleLabel;
 }
