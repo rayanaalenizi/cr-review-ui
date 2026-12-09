@@ -20,7 +20,10 @@ import { buildDetailView, CrDetailView, DiffRowView, TimelineItemView } from './
 	standalone: true,
 	imports: [CommonModule, ReactiveFormsModule],
 	templateUrl: './cr-detail.component.html',
-	styles: ['.cr-diff__field--changed { font-weight: 600; }', '.cr-diff__totals th, .cr-diff__totals td { border-top: 2px solid #ccc; }'],
+	styles: [
+		'.cr-diff__field--changed { font-weight: 600; background: #ffe7a8; border-radius: 3px; padding: 0 0.2em; }',
+		'.cr-diff__totals th, .cr-diff__totals td { border-top: 2px solid #ccc; }',
+	],
 })
 export class CrDetailComponent implements OnInit, OnChanges {
 	@Input() id!: string;

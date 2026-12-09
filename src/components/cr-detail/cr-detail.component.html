@@ -57,6 +57,15 @@
 								<span class="cr-diff__price" [class.cr-diff__field--changed]="row.changed.unitPrice">{{ fmt(p.unitPrice) }}</span>
 								=
 								<span class="cr-diff__line-total">{{ fmt(row.proposedLineTotal ?? 0) }}</span>
+								<!-- Screen readers do not announce bold or highlight, so say which field changed in words. -->
+								<ng-container *ngIf="row.baseline as b">
+									<span *ngIf="row.changed.quantity" class="cr-diff__sr-change visually-hidden">
+										Quantity changed from {{ b.quantity }} to {{ p.quantity }}.
+									</span>
+									<span *ngIf="row.changed.unitPrice" class="cr-diff__sr-change visually-hidden">
+										Unit price changed from {{ fmt(b.unitPrice) }} to {{ fmt(p.unitPrice) }}.
+									</span>
+								</ng-container>
 							</ng-container>
 						</td>
 					</tr>
