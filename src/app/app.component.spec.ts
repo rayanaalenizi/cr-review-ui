@@ -184,6 +184,48 @@ describe('AppComponent list refresh after an action', () => {
 			expectCr2WithoutMessages(fixture);
 			expect(await approvals()).toBe(1);
 		});
+
+		it('if the background re-read fails too, opening CR-1 again corrects the row (load emits)', async () => {
+			const fixture = await renderShell();
+			const api = TestBed.inject(CrApiService);
+			api.latencyMs = LATENCY;
+			api.failNext = true;
+			const realRead = api.getChangeRequest.bind(api);
+			let rereadFailed = false;
+			jest.spyOn(api, 'getChangeRequest').mockImplementation((user, id) => {
+				if (id === 'CR-1' && !rereadFailed) {
+					rereadFailed = true;
+					return Promise.reject(new Error('Network error'));
+				}
+				return realRead(user, id);
+			});
+
+			await approveThenOpenCr2(fixture);
+			expect(status(fixture, 'CR-1')).toBe('Pending approval'); // outcome unknown: nothing to tell the list yet
+
+			(el(fixture).querySelectorAll('.cr-list__open')[0] as HTMLButtonElement).click(); // reopen CR-1
+			fixture.detectChanges();
+			await wait(LATENCY * 3);
+			await settle(fixture);
+
+			expect(el(fixture).querySelector('.cr-detail .cr-status')?.textContent?.trim()).toBe('Approved');
+			expect(status(fixture, 'CR-1')).toBe('Approved');
+			expect(await approvals()).toBe(1);
+		});
+	});
+
+	it('a load that brings a newer copy of the CR updates its row (someone else changed it)', async () => {
+		const fixture = await renderShell();
+		const api = TestBed.inject(CrApiService);
+		await api.approve(users.approver, 'CR-1', '2030-01-01T00:00:00.000Z'); // a change the list never heard of
+		expect(listRow(fixture, 'CR-1')?.querySelector('.cr-status')?.textContent?.trim()).toBe('Pending approval');
+
+		(el(fixture).querySelectorAll('.cr-list__open')[1] as HTMLButtonElement).click();
+		await settle(fixture);
+		(el(fixture).querySelectorAll('.cr-list__open')[0] as HTMLButtonElement).click();
+		await settle(fixture);
+
+		expect(listRow(fixture, 'CR-1')?.querySelector('.cr-status')?.textContent?.trim()).toBe('Approved');
 	});
 });
 

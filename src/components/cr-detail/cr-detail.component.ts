@@ -43,7 +43,8 @@ export class CrDetailComponent implements OnInit, OnChanges {
 	/**
 	 * Emits the server's copy of a CR after Approve or Reject (or the re-read after a failed one), so the
 	 * shell can refresh the list. It also fires when the result arrives after the user moved to another
-	 * CR: the pane ignores a stale result, but the list must not.
+	 * CR: the pane ignores a stale result, but the list must not. Every successful load emits too, so
+	 * the list catches up whenever this pane sees a newer copy than the row it shows.
 	 */
 	@Output() changed = new EventEmitter<CrDetail>();
 
@@ -96,6 +97,9 @@ export class CrDetailComponent implements OnInit, OnChanges {
 			const detail = await this.api.getChangeRequest(this.session.user, this.id);
 			if (seq !== this.loadSeq) return; // a newer load started while this one was in flight
 			this.state = { status: 'loaded', data: buildDetailView(detail) };
+			// Safety net: whenever this pane sees the server's copy, the list gets it too. The list keeps
+			// a row unless this copy is newer, so this only ever corrects it (e.g. after an unknown outcome).
+			this.changed.emit(detail);
 		} catch (err) {
 			if (seq !== this.loadSeq) return;
 			this.state = { status: 'error', data: null, error: (err as Error).message };
