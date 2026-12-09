@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { CrListComponent, filterByStatus } from './cr-list.component';
+import { CrListComponent, filterByStatus, mergeUpdate } from './cr-list.component';
 import { SessionService } from '../../session/session.service';
 import { CrApiService } from '../../api/cr-api.service';
-import { summaries, users } from '../../api/fixtures';
+import { details, summaries, users } from '../../api/fixtures';
 import { ReqUser } from '../../models/cr.models';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -266,5 +266,81 @@ describe('CrListComponent row presentation and selection', () => {
 		expect(rowFor(fixture, 'CR-1').classList).not.toContain('cr-list__row--selected');
 		expect(isCurrent('CR-1')).toBeNull();
 		expect(isCurrent('CR-2')).toBe('true');
+	});
+});
+
+describe('mergeUpdate', () => {
+	const rows = summaries.filter((s) => s.orgCode === 'org-alpha');
+	const approvedCr1 = { ...rows[0], status: 'APPROVED' as const, updatedAt: '2026-04-01T00:00:00.000Z' };
+
+	it('replaces only the matching row, keeping order', () => {
+		const result = mergeUpdate(rows, approvedCr1);
+		expect(result.map((r) => [r.id, r.status])).toEqual([
+			['CR-1', 'APPROVED'],
+			['CR-2', 'APPLIED'],
+			['CR-3', 'DRAFT'],
+		]);
+		expect(result[1]).toBe(rows[1]);
+	});
+
+	it('ignores an update that is older than the row', () => {
+		const old = { ...approvedCr1, updatedAt: '2020-01-01T00:00:00.000Z' };
+		expect(mergeUpdate(rows, old)[0]).toBe(rows[0]);
+	});
+
+	it('copies only the summary fields from a full CrDetail', () => {
+		const detail = { ...details['CR-1'], status: 'APPROVED' as const, updatedAt: '2026-04-01T00:00:00.000Z' };
+		expect(Object.keys(mergeUpdate(rows, detail)[0]).sort()).toEqual([
+			'currency',
+			'delta',
+			'id',
+			'orgCode',
+			'status',
+			'title',
+			'updatedAt',
+		]);
+	});
+});
+
+describe('CrListComponent applyUpdate', () => {
+	const rowStatus = (fixture: ComponentFixture<CrListComponent>, id: string): string | undefined =>
+		Array.from(fixture.nativeElement.querySelectorAll('.cr-list__row') as NodeListOf<HTMLTableRowElement>)
+			.find((row) => (row.querySelector('td')?.textContent ?? '').trim() === id)
+			?.querySelector('.cr-status')
+			?.textContent?.trim();
+	const approvedCr1 = { ...details['CR-1'], status: 'APPROVED' as const, updatedAt: '2026-04-01T00:00:00.000Z' };
+
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	it('updates the row in place without reloading', async () => {
+		const fixture = await render(users.approver);
+		const listSpy = jest.spyOn(TestBed.inject(CrApiService), 'listChangeRequests');
+
+		fixture.componentInstance.applyUpdate(approvedCr1);
+		fixture.detectChanges();
+
+		expect(rowStatus(fixture, 'CR-1')).toBe('Approved');
+		expect(fixture.nativeElement.querySelector('.cr-list__loading')).toBeNull();
+		expect(listSpy).not.toHaveBeenCalled();
+	});
+
+	it('applies an update that arrives while a slower list load is still in flight', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrListComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		TestBed.inject(CrApiService).latencyMs = 1000;
+		jest.useFakeTimers();
+		const fixture = TestBed.createComponent(CrListComponent);
+		fixture.detectChanges(); // the load reads the store now, while CR-1 is still pending
+
+		fixture.componentInstance.applyUpdate(approvedCr1);
+		await jest.advanceTimersByTimeAsync(1000);
+		fixture.detectChanges();
+
+		expect(rowStatus(fixture, 'CR-1')).toBe('Approved'); // not the stale Pending approval from the load
 	});
 });

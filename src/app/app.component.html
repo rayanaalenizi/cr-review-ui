@@ -6,11 +6,26 @@
 			<option *ngFor="let key of userKeys" [value]="key" [selected]="session.user.id === users[key]?.id">{{ key }}</option>
 		</select>
 	</label>
+	<!-- Demo-only: drives the mock API so slow and failing calls can be shown. Not part of the reviewer UI. -->
+	<fieldset class="app-demo">
+		<legend>Demo only (mock API)</legend>
+		<label>
+			Latency
+			<select class="app-demo__latency" (change)="setLatency($any($event.target).value)">
+				<option *ngFor="let l of latencies" [value]="l.ms" [selected]="l.ms === latencyMs">{{ l.label }}</option>
+			</select>
+		</label>
+		<label>
+			<input type="checkbox" class="app-demo__fail-next" [checked]="failNext" (change)="setFailNext($any($event.target).checked)" />
+			Fail next request
+		</label>
+	</fieldset>
 </header>
 
 <main class="app-layout" *ngIf="show">
-	<app-cr-list [selectedId]="selectedId" (select)="onSelect($event)"></app-cr-list>
-	<app-cr-detail *ngIf="selectedId; else noSelection" [id]="selectedId"></app-cr-detail>
+	<!-- After an action the detail emits the updated CR; the list updates that row in place (no reload). -->
+	<app-cr-list #list [selectedId]="selectedId" (select)="onSelect($event)"></app-cr-list>
+	<app-cr-detail *ngIf="selectedId; else noSelection" [id]="selectedId" (changed)="list.applyUpdate($event)"></app-cr-detail>
 	<ng-template #noSelection>
 		<p class="app-no-selection">Select a change request from the list to see its details.</p>
 	</ng-template>

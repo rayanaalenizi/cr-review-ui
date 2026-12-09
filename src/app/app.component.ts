@@ -4,6 +4,14 @@ import { CrListComponent } from '../components/cr-list/cr-list.component';
 import { CrDetailComponent } from '../components/cr-detail/cr-detail.component';
 import { SessionService } from '../session/session.service';
 import { users } from '../api/fixtures';
+import { CrApiService } from '../api/cr-api.service';
+
+/** Latency choices for the demo control, in ms (the mock API's `latencyMs`). */
+export const DEMO_LATENCIES: readonly { ms: number; label: string }[] = [
+	{ ms: 0, label: 'None' },
+	{ ms: 1500, label: '1.5 s' },
+	{ ms: 3000, label: '3 s' },
+];
 
 /**
  * Demo app shell that hosts the list + detail screens so you can click through the UI in a browser
@@ -24,7 +32,31 @@ export class AppComponent {
 	selectedId: string | null = 'CR-1';
 	show = true;
 
-	constructor(public readonly session: SessionService) {}
+	readonly latencies = DEMO_LATENCIES;
+
+	constructor(public readonly session: SessionService, private readonly api: CrApiService) {}
+
+	/**
+	 * Demo-only controls (decision D6). They write the mock API's two public switches, which the
+	 * reviewer components never see. The API is a root singleton, so a setting affects every pane.
+	 */
+	get latencyMs(): number {
+		return this.api.latencyMs;
+	}
+
+	setLatency(value: string): void {
+		const ms = Number(value);
+		this.api.latencyMs = this.latencies.some((l) => l.ms === ms) ? ms : 0;
+	}
+
+	/** Read back from the API on every change detection, so the box unticks itself once a call consumes it. */
+	get failNext(): boolean {
+		return this.api.failNext;
+	}
+
+	setFailNext(checked: boolean): void {
+		this.api.failNext = checked;
+	}
 
 	/**
 	 * Switch the acting user. The selection is cleared because the previous CR may belong to another

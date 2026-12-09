@@ -14,6 +14,27 @@ export function filterByStatus(rows: readonly CrSummary[], filter: StatusFilter)
 	return filter === 'ALL' ? [...rows] : rows.filter((row) => row.status === filter);
 }
 
+/** The list-row fields of a CR. A CrDetail is also a CrSummary, so this drops the detail-only fields (audit, line items). */
+export function toSummary(cr: CrSummary): CrSummary {
+	return {
+		id: cr.id,
+		title: cr.title,
+		status: cr.status,
+		orgCode: cr.orgCode,
+		delta: cr.delta,
+		currency: cr.currency,
+		updatedAt: cr.updatedAt,
+	};
+}
+
+/**
+ * `rows` with the row matching `update.id` replaced, unless that row is already as new or newer
+ * (ISO timestamps compare correctly as strings). Rows that do not match are returned unchanged. Pure.
+ */
+export function mergeUpdate(rows: readonly CrSummary[], update: CrSummary): CrSummary[] {
+	return rows.map((row) => (row.id === update.id && update.updatedAt > row.updatedAt ? toSummary(update) : row));
+}
+
 /** Display text for a filter option: 'All' or the status label. */
 export function filterLabel(filter: StatusFilter): string {
 	return filter === 'ALL' ? 'All' : statusLabel(filter);
@@ -46,6 +67,12 @@ export class CrListComponent implements OnInit {
 	@ViewChild('heading', { static: true }) private heading?: ElementRef<HTMLElement>;
 	@ViewChild('statusSelect', { static: true }) private statusSelect?: ElementRef<HTMLSelectElement>;
 
+	/**
+	 * Every update received from the detail pane, by id. A list load that started before an action
+	 * can resolve after it with the old status, so each load re-applies these on top of its rows.
+	 */
+	private readonly updates = new Map<string, CrSummary>();
+
 	constructor(private readonly api: CrApiService, private readonly session: SessionService) {}
 
 	ngOnInit(): void {
@@ -55,7 +82,8 @@ export class CrListComponent implements OnInit {
 	async load(): Promise<void> {
 		this.state = loading();
 		try {
-			const rows = await this.api.listChangeRequests(this.session.user);
+			let rows = await this.api.listChangeRequests(this.session.user);
+			this.updates.forEach((update) => (rows = mergeUpdate(rows, update)));
 			this.state = { status: rows.length ? 'loaded' : 'empty', data: rows };
 		} catch (err) {
 			this.state = { status: 'error', data: null, error: (err as Error).message };
@@ -66,6 +94,18 @@ export class CrListComponent implements OnInit {
 	retry(): Promise<void> {
 		this.heading?.nativeElement.focus();
 		return this.load();
+	}
+
+	/**
+	 * Update one row in place after the detail pane changed a CR (approve, reject, or a reconcile).
+	 * No reload: no loading flash, and the filter, selection and focus stay as they are.
+	 */
+	applyUpdate(cr: CrSummary): void {
+		const update = toSummary(cr);
+		this.updates.set(update.id, update);
+		if (this.state.status === 'loaded') {
+			this.state = { status: 'loaded', data: mergeUpdate(this.state.data ?? [], update) };
+		}
 	}
 
 	onFilterChange(value: string): void {
