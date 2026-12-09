@@ -97,15 +97,20 @@
 		</section>
 
 		<!-- Actions -->
-		<section class="cr-actions" aria-label="Decision" [attr.aria-busy]="submitting">
+		<section class="cr-actions" aria-label="Decision" [attr.aria-busy]="submitting || checking">
 			<!-- Always rendered, so screen readers announce the message when it appears. -->
 			<p class="cr-actions__success" role="status">{{ actionSuccess }}</p>
 			<p *ngIf="actionError" class="cr-actions__error" role="alert">{{ actionError }}</p>
+			<p class="cr-actions__checking" role="status">{{ checkingMessage }}</p>
+			<div *ngIf="unconfirmed" class="cr-actions__unconfirmed" role="alert">
+				<p>{{ unconfirmedMessage }}</p>
+				<button type="button" class="cr-actions__reload" (click)="retry()">Reload</button>
+			</div>
 
 			<button
 				type="button"
 				class="cr-actions__approve"
-				[disabled]="!canApprove || submitting"
+				[disabled]="!canApprove || actionsLocked"
 				[attr.aria-describedby]="unavailableReason ? 'cr-actions-unavailable' : null"
 				(click)="approve()"
 			>
@@ -127,7 +132,7 @@
 					{{ rejectControl.value.length }} / {{ reasonMax }} characters
 				</p>
 				<p *ngIf="reasonError" id="cr-reject-reason-error" class="cr-actions__reason-error" role="alert">{{ reasonError }}</p>
-				<button type="button" class="cr-actions__reject-btn" [disabled]="!canReject || submitting || rejectControl.invalid" (click)="reject()">
+				<button type="button" class="cr-actions__reject-btn" [disabled]="!canReject || actionsLocked || rejectControl.invalid" (click)="reject()">
 					{{ rejectLabel }}
 				</button>
 			</div>
