@@ -10,5 +10,8 @@
 
 <main class="app-layout" *ngIf="show">
 	<app-cr-list [selectedId]="selectedId" (select)="onSelect($event)"></app-cr-list>
-	<app-cr-detail *ngIf="selectedId" [id]="selectedId"></app-cr-detail>
+	<app-cr-detail *ngIf="selectedId; else noSelection" [id]="selectedId"></app-cr-detail>
+	<ng-template #noSelection>
+		<p class="app-no-selection">Select a change request from the list to see its details.</p>
+	</ng-template>
 </main>
