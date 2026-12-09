@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.log
 .angular/
+coverage/
+.claude/
