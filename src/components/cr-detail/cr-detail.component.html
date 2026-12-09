@@ -62,7 +62,9 @@
 				<h3 id="cr-diff-heading">Proposed changes</h3>
 				<p class="cr-section__meta cr-diff__summary">{{ v.diffSummary }}</p>
 			</div>
-			<!-- On narrow screens the table scrolls sideways; the region is focusable so keyboards can scroll it. -->
+			<!-- On phones (a narrow diff card) each row is restyled as a stacked card whose Before/After cells
+			     show their data-label, so nothing needs sideways scrolling. The scroll region stays as a fallback
+			     and is focusable so keyboards can scroll it if it ever overflows. -->
 			<div class="cr-diff__scroll" role="region" aria-labelledby="cr-diff-heading" tabindex="0">
 				<table class="cr-diff__table">
 					<thead>
@@ -100,7 +102,7 @@
 									>{{ row.kindLabel }}</span
 								>
 							</td>
-							<td class="cr-diff__before">
+							<td class="cr-diff__before" data-label="Before">
 								<ng-container *ngIf="row.baseline as b; else none">
 									<!-- Quantity × price on one line, = line total below it. The space before = sits inside the span. -->
 									<span class="cr-diff__calc"
@@ -111,7 +113,7 @@
 									>
 								</ng-container>
 							</td>
-							<td class="cr-diff__after">
+							<td class="cr-diff__after" data-label="After">
 								<ng-container *ngIf="row.proposed as p; else none">
 									<!-- Quantity × price on one line, = line total below it. The space before = sits inside the span. -->
 									<span class="cr-diff__calc"
@@ -136,8 +138,8 @@
 					<tfoot>
 						<tr class="cr-diff__totals">
 							<th scope="row" colspan="2">Total (Δ {{ fmtSigned(v.delta) }})</th>
-							<td class="cr-diff__baseline-total">{{ fmt(v.baselineTotal) }}</td>
-							<td class="cr-diff__proposed-total">{{ fmt(v.proposedTotal) }}</td>
+							<td class="cr-diff__baseline-total" data-label="Before">{{ fmt(v.baselineTotal) }}</td>
+							<td class="cr-diff__proposed-total" data-label="After">{{ fmt(v.proposedTotal) }}</td>
 						</tr>
 					</tfoot>
 				</table>

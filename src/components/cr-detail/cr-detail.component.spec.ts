@@ -974,6 +974,14 @@ describe('CrDetailComponent presentation', () => {
 		expect(text(el(fixture).querySelector('.cr-diff__summary'))).toBe('1 changed, 1 unchanged');
 	});
 
+	it('labels every Before and After cell (data-label), which the stacked phone layout shows in place of the column headers', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const labels = (selector: string) => Array.from(el(fixture).querySelectorAll(selector)).map((c) => c.getAttribute('data-label'));
+		expect(labels('.cr-diff__before')).toEqual(['Before', 'Before']);
+		expect(labels('.cr-diff__after')).toEqual(['After', 'After']);
+		expect(labels('.cr-diff__totals td')).toEqual(['Before', 'After']);
+	});
+
 	it('draws each kind icon as an SVG, not a font glyph (the pencil character read like a "no entry" sign)', async () => {
 		const fixture = await render(users.approver, 'CR-1');
 		const icons = Array.from(el(fixture).querySelectorAll('.cr-diff__kind .cr-kind__icon'));
