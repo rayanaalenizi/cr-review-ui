@@ -1,0 +1,137 @@
+/*
+ * Design tokens. Every color, space, radius, shadow and font size used by the app comes from here,
+ * so a palette or spacing change is made in one place. Plain CSS custom properties: no build step.
+ *
+ * Text colors are checked against the background they sit on for WCAG AA (4.5:1 for body text).
+ * Status and semantic colors come in three parts: a dark foreground for text, a light background
+ * tint and a border. State is never shown with color alone: pills, badges and callouts always
+ * carry text, and usually an icon too.
+ */
+:root {
+	/* Neutrals (cool gray). 500 and darker pass AA as text on white and on --gray-50. */
+	--gray-0: #ffffff;
+	--gray-25: #fbfcfd;
+	--gray-50: #f6f7f9;
+	--gray-100: #eef0f4;
+	--gray-200: #e2e6ec;
+	--gray-300: #cdd3dc;
+	--gray-400: #9aa3b0;
+	--gray-500: #5d6878;
+	--gray-600: #4a5463;
+	--gray-700: #343c48;
+	--gray-800: #1f2630;
+	--gray-900: #11161d;
+
+	/* Brand (indigo): primary actions, selection, focus. */
+	--brand-50: #eef1ff;
+	--brand-100: #dfe4ff;
+	--brand-200: #c3ccff;
+	--brand-500: #4f5bd5;
+	--brand-600: #3f48c0;
+	--brand-700: #333a9e;
+
+	/* Semantic tones: fg (text, AA on bg and on white), bg (tint), border. */
+	--success-fg: #146c3a;
+	--success-bg: #ecf8f0;
+	--success-border: #a9dfbd;
+	--success-solid: #1a7f45;
+
+	--warning-fg: #8a4a00;
+	--warning-bg: #fff6e6;
+	--warning-border: #f3cf8b;
+
+	--danger-fg: #b0261b;
+	--danger-bg: #fdf0ef;
+	--danger-border: #f4b8b2;
+	--danger-solid: #b42318;
+	--danger-solid-hover: #962015;
+
+	--info-fg: #1a55b8;
+	--info-bg: #eef5ff;
+	--info-border: #b6d1f7;
+
+	/* Status pill colors, one set per CR status. */
+	--status-draft-fg: var(--gray-700);
+	--status-draft-bg: var(--gray-100);
+	--status-draft-border: var(--gray-300);
+	--status-submitted-fg: var(--info-fg);
+	--status-submitted-bg: var(--info-bg);
+	--status-submitted-border: var(--info-border);
+	--status-pending-fg: var(--warning-fg);
+	--status-pending-bg: var(--warning-bg);
+	--status-pending-border: var(--warning-border);
+	--status-approved-fg: var(--success-fg);
+	--status-approved-bg: var(--success-bg);
+	--status-approved-border: var(--success-border);
+	--status-applied-fg: #5b2fa6;
+	--status-applied-bg: #f4effd;
+	--status-applied-border: #d5c4f3;
+	--status-rejected-fg: var(--danger-fg);
+	--status-rejected-bg: var(--danger-bg);
+	--status-rejected-border: var(--danger-border);
+	--status-cancelled-fg: var(--gray-600);
+	--status-cancelled-bg: var(--gray-50);
+	--status-cancelled-border: var(--gray-300);
+
+	/* Money deltas: a cost increase reads warm, a decrease reads green. The sign is always in the text. */
+	--delta-up-fg: #a33a12;
+	--delta-down-fg: var(--success-fg);
+	--delta-zero-fg: var(--gray-500);
+
+	/* Surfaces and text roles. */
+	--color-bg: var(--gray-50);
+	--color-surface: var(--gray-0);
+	--color-surface-sunken: var(--gray-50);
+	--color-border: var(--gray-200);
+	--color-border-strong: var(--gray-300);
+	--color-text: var(--gray-800);
+	--color-text-strong: var(--gray-900);
+	--color-text-muted: var(--gray-500);
+	--color-focus: var(--brand-500);
+
+	/* Spacing scale (4px base). */
+	--space-1: 0.25rem;
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-5: 1.25rem;
+	--space-6: 1.5rem;
+	--space-8: 2rem;
+	--space-10: 2.5rem;
+
+	/* Radius. */
+	--radius-sm: 4px;
+	--radius-md: 8px;
+	--radius-lg: 12px;
+	--radius-pill: 999px;
+
+	/* Elevation. */
+	--shadow-sm: 0 1px 2px rgba(17, 22, 29, 0.06);
+	--shadow-md: 0 1px 2px rgba(17, 22, 29, 0.06), 0 4px 12px rgba(17, 22, 29, 0.06);
+	--shadow-lg: 0 2px 4px rgba(17, 22, 29, 0.06), 0 12px 32px rgba(17, 22, 29, 0.1);
+
+	/* Type. System fonts only (no web-font dependency). */
+	--font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--font-mono: ui-monospace, SFMono-Regular, 'Cascadia Mono', Consolas, 'Liberation Mono', Menlo, monospace;
+	--text-xs: 0.75rem;
+	--text-sm: 0.8125rem;
+	--text-md: 0.875rem;
+	--text-base: 0.9375rem;
+	--text-lg: 1.125rem;
+	--text-xl: 1.375rem;
+	--text-2xl: 1.625rem;
+	--leading-tight: 1.25;
+	--leading-normal: 1.5;
+	--weight-regular: 400;
+	--weight-medium: 500;
+	--weight-semibold: 600;
+	--weight-bold: 700;
+
+	/* Motion. Turned off entirely under prefers-reduced-motion (see base.css). */
+	--duration-fast: 120ms;
+	--duration-normal: 200ms;
+	--ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+	/* Focus ring: 2px brand outline with a white gap, visible on any surface. */
+	--focus-ring: 0 0 0 2px var(--gray-0), 0 0 0 4px var(--color-focus);
+}

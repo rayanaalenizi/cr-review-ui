@@ -1,9 +1,4 @@
-/* Minimal demo styling — visual polish is NOT part of the exercise. */
-body {
-	font-family: system-ui, -apple-system, sans-serif;
-	margin: 0;
-	color: #1a1a1a;
-}
+/* Screen styles not yet moved onto the design tokens (see src/styles/). */
 .app-header {
 	display: flex;
 	align-items: center;
@@ -40,10 +35,6 @@ body {
 	gap: 1.5rem;
 	padding: 1.25rem;
 	align-items: start;
-}
-table {
-	border-collapse: collapse;
-	width: 100%;
 }
 th,
 td {
@@ -90,22 +81,10 @@ td {
 	text-align: right;
 	font-variant-numeric: tabular-nums; /* digits line up across rows */
 }
-/* Read by screen readers, not shown on screen. */
-.visually-hidden {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	margin: -1px;
-	padding: 0;
-	overflow: hidden;
-	clip: rect(0 0 0 0);
-	white-space: nowrap;
-	border: 0;
-}
-button {
+button:not(.btn) {
 	padding: 0.4rem 0.8rem;
 }
-button:disabled {
+button:not(.btn):disabled {
 	opacity: 0.5;
 	cursor: not-allowed;
 }
