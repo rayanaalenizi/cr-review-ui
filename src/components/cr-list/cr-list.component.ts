@@ -1,9 +1,17 @@
-import { Component, EventEmitter, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CrApiService } from '../../api/cr-api.service';
 import { SessionService } from '../../session/session.service';
 import { CrStatus, CrSummary } from '../../models/cr.models';
 import { idle, loading, ViewState } from '../../common/view-state';
+import { formatSignedMoney } from '../../common/money.util';
+
+export type StatusFilter = CrStatus | 'ALL';
+
+/** Rows whose status matches `filter`; 'ALL' keeps every row. Pure, so it is unit-testable without TestBed. */
+export function filterByStatus(rows: readonly CrSummary[], filter: StatusFilter): CrSummary[] {
+	return filter === 'ALL' ? [...rows] : rows.filter((row) => row.status === filter);
+}
 
 /**
  * Change Request LIST page. Loads the caller's CRs and renders loading / loaded / empty / error
@@ -18,19 +26,12 @@ import { idle, loading, ViewState } from '../../common/view-state';
 })
 export class CrListComponent implements OnInit {
 	@Output() select = new EventEmitter<string>();
+	/** Id of the CR open in the detail pane; its row is highlighted and marked aria-current. */
+	@Input() selectedId: string | null = null;
 
 	state: ViewState<CrSummary[]> = idle();
-	statusFilter: CrStatus | 'ALL' = 'ALL';
-	readonly statuses: (CrStatus | 'ALL')[] = [
-		'ALL',
-		'DRAFT',
-		'SUBMITTED',
-		'PENDING_APPROVAL',
-		'APPROVED',
-		'APPLIED',
-		'REJECTED',
-		'CANCELLED',
-	];
+	statusFilter: StatusFilter = 'ALL';
+	readonly statuses: StatusFilter[] = ['ALL', 'DRAFT', 'SUBMITTED', 'PENDING_APPROVAL', 'APPROVED', 'APPLIED', 'REJECTED', 'CANCELLED'];
 
 	constructor(private readonly api: CrApiService, private readonly session: SessionService) {}
 
@@ -49,13 +50,30 @@ export class CrListComponent implements OnInit {
 	}
 
 	onFilterChange(value: string): void {
-		this.statusFilter = value as CrStatus | 'ALL';
+		// The select only offers known statuses; anything else falls back to showing everything.
+		this.statusFilter = this.statuses.includes(value as StatusFilter) ? (value as StatusFilter) : 'ALL';
+	}
+
+	clearFilter(): void {
+		this.statusFilter = 'ALL';
 	}
 
 	/** Rows to render, after applying the active status filter. */
 	get visibleRows(): CrSummary[] {
-		const rows = this.state.data ?? [];
-		// TODO: narrow `rows` by `this.statusFilter` ('ALL' shows everything).
-		return rows;
+		return filterByStatus(this.state.data ?? [], this.statusFilter);
+	}
+
+	/** Loaded rows exist, but none match the active filter (distinct from an org with no CRs at all). */
+	get isFilteredEmpty(): boolean {
+		return this.state.status === 'loaded' && this.visibleRows.length === 0;
+	}
+
+	/** Signed, currency-formatted delta for a row, e.g. +USD 500.00. */
+	deltaText(row: CrSummary): string {
+		return formatSignedMoney(row.delta, row.currency);
+	}
+
+	trackById(_index: number, row: CrSummary): string {
+		return row.id;
 	}
 }

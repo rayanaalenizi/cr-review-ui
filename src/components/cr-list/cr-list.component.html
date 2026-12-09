@@ -1,10 +1,10 @@
-<section class="cr-list">
+<section class="cr-list" [attr.aria-busy]="state.status === 'loading'">
 	<header class="cr-list__header">
 		<h2>Change Requests</h2>
 		<label>
 			Status
-			<select class="cr-list__filter" [value]="statusFilter" (change)="onFilterChange($any($event.target).value)">
-				<option *ngFor="let s of statuses" [value]="s">{{ s }}</option>
+			<select class="cr-list__filter" (change)="onFilterChange($any($event.target).value)">
+				<option *ngFor="let s of statuses" [value]="s" [selected]="s === statusFilter">{{ s }}</option>
 			</select>
 		</label>
 	</header>
@@ -18,7 +18,12 @@
 
 	<p *ngIf="state.status === 'empty'" class="cr-list__empty">No change requests to show.</p>
 
-	<table *ngIf="state.status === 'loaded'" class="cr-list__table">
+	<div *ngIf="isFilteredEmpty" class="cr-list__filtered-empty" role="status">
+		<p>No change requests with status {{ statusFilter }}.</p>
+		<button type="button" class="cr-list__clear-filter" (click)="clearFilter()">Clear filter</button>
+	</div>
+
+	<table *ngIf="state.status === 'loaded' && !isFilteredEmpty" class="cr-list__table">
 		<thead>
 			<tr>
 				<th>ID</th>
@@ -28,11 +33,22 @@
 			</tr>
 		</thead>
 		<tbody>
-			<tr *ngFor="let cr of visibleRows" class="cr-list__row" (click)="select.emit(cr.id)">
+			<!-- The row keeps the mouse target; the button inside gives keyboard focus and Enter/Space.
+			     Its click bubbles to the row's handler, so select is emitted exactly once either way. -->
+			<tr
+				*ngFor="let cr of visibleRows; trackBy: trackById"
+				class="cr-list__row"
+				[class.cr-list__row--selected]="cr.id === selectedId"
+				(click)="select.emit(cr.id)"
+			>
 				<td>{{ cr.id }}</td>
-				<td>{{ cr.title }}</td>
+				<td>
+					<button type="button" class="cr-list__open" [attr.aria-current]="cr.id === selectedId ? 'true' : null">
+						{{ cr.title }}
+					</button>
+				</td>
 				<td><span class="cr-status" [attr.data-status]="cr.status">{{ cr.status }}</span></td>
-				<td>{{ cr.delta }}</td>
+				<td class="cr-list__delta">{{ deltaText(cr) }}</td>
 			</tr>
 		</tbody>
 	</table>

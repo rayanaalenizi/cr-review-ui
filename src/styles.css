@@ -36,6 +36,23 @@ td {
 .cr-list__row:hover {
 	background: #f0f6ff;
 }
+.cr-list__row--selected,
+.cr-list__row--selected:hover {
+	background: #dbe9ff;
+}
+.cr-list__open {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	text-decoration: underline;
+	cursor: pointer;
+}
+.cr-list__delta {
+	white-space: nowrap;
+}
 button {
 	padding: 0.4rem 0.8rem;
 }

@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { CrListComponent } from './cr-list.component';
+import { CrListComponent, filterByStatus } from './cr-list.component';
 import { SessionService } from '../../session/session.service';
-import { users } from '../../api/fixtures';
+import { CrApiService } from '../../api/cr-api.service';
+import { summaries, users } from '../../api/fixtures';
 import { ReqUser } from '../../models/cr.models';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -29,5 +30,188 @@ describe('CrListComponent', () => {
 		const fixture = await render({ id: 'x', orgCode: 'org-empty', policies: ['cr_r_o'] });
 		expect(fixture.nativeElement.querySelector('.cr-list__empty')).not.toBeNull();
 		expect(fixture.nativeElement.querySelector('.cr-list__table')).toBeNull();
+	});
+});
+
+describe('filterByStatus', () => {
+	const rows = summaries.filter((s) => s.orgCode === 'org-alpha');
+
+	it('keeps every row for ALL, as a copy', () => {
+		const result = filterByStatus(rows, 'ALL');
+		expect(result.map((r) => r.id)).toEqual(['CR-1', 'CR-2', 'CR-3']);
+		expect(result).not.toBe(rows);
+	});
+
+	it('keeps only rows with the selected status', () => {
+		expect(filterByStatus(rows, 'APPLIED').map((r) => r.id)).toEqual(['CR-2']);
+	});
+
+	it('returns no rows when nothing matches', () => {
+		expect(filterByStatus(rows, 'REJECTED')).toEqual([]);
+	});
+});
+
+describe('CrListComponent status filter', () => {
+	const el = (fixture: ComponentFixture<CrListComponent>): HTMLElement => fixture.nativeElement;
+	const renderedIds = (fixture: ComponentFixture<CrListComponent>): string[] =>
+		Array.from(el(fixture).querySelectorAll('.cr-list__row')).map((row) => (row.querySelector('td')?.textContent ?? '').trim());
+	const chooseStatus = (fixture: ComponentFixture<CrListComponent>, status: string): void => {
+		const select: HTMLSelectElement = el(fixture).querySelector('.cr-list__filter') as HTMLSelectElement;
+		select.value = status;
+		select.dispatchEvent(new Event('change'));
+		fixture.detectChanges();
+	};
+	const selectedOption = (fixture: ComponentFixture<CrListComponent>): string =>
+		(el(fixture).querySelector('.cr-list__filter') as HTMLSelectElement).value;
+
+	it('shows ALL selected by default', async () => {
+		const fixture = await render(users.approver);
+		expect(selectedOption(fixture)).toBe('ALL');
+	});
+
+	it('narrows visibleRows and the rendered rows when a status is chosen', async () => {
+		const fixture = await render(users.approver);
+		chooseStatus(fixture, 'PENDING_APPROVAL');
+		expect(fixture.componentInstance.visibleRows.map((r) => r.id)).toEqual(['CR-1']);
+		expect(renderedIds(fixture)).toEqual(['CR-1']);
+		expect(selectedOption(fixture)).toBe('PENDING_APPROVAL');
+	});
+
+	it('restores every row when ALL is chosen again', async () => {
+		const fixture = await render(users.approver);
+		chooseStatus(fixture, 'DRAFT');
+		expect(renderedIds(fixture)).toEqual(['CR-3']);
+		chooseStatus(fixture, 'ALL');
+		expect(renderedIds(fixture)).toEqual(['CR-1', 'CR-2', 'CR-3']);
+	});
+
+	it('shows a filtered-empty message naming the status and hides the table when nothing matches', async () => {
+		const fixture = await render(users.approver);
+		chooseStatus(fixture, 'REJECTED');
+		const message = el(fixture).querySelector('.cr-list__filtered-empty');
+		expect(message?.textContent).toContain('REJECTED');
+		expect(el(fixture).querySelector('.cr-list__table')).toBeNull();
+		expect(el(fixture).querySelector('.cr-list__empty')).toBeNull(); // not the "org has no CRs" state
+	});
+
+	it('Clear filter resets to ALL, shows every row again and resyncs the select', async () => {
+		const fixture = await render(users.approver);
+		chooseStatus(fixture, 'REJECTED');
+		(el(fixture).querySelector('.cr-list__clear-filter') as HTMLButtonElement).click();
+		fixture.detectChanges();
+		expect(fixture.componentInstance.statusFilter).toBe('ALL');
+		expect(el(fixture).querySelector('.cr-list__filtered-empty')).toBeNull();
+		expect(renderedIds(fixture)).toEqual(['CR-1', 'CR-2', 'CR-3']);
+		expect(selectedOption(fixture)).toBe('ALL');
+	});
+});
+
+describe('CrListComponent loading and error states', () => {
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	it('shows the loading state while the API is pending, then the rows', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrListComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		TestBed.inject(CrApiService).latencyMs = 1000;
+		jest.useFakeTimers();
+		const fixture = TestBed.createComponent(CrListComponent);
+		fixture.detectChanges(); // ngOnInit -> load() starts
+
+		const el: HTMLElement = fixture.nativeElement;
+		expect(el.querySelector('.cr-list__loading')).not.toBeNull();
+		expect(el.querySelector('.cr-list')?.getAttribute('aria-busy')).toBe('true');
+		expect(el.querySelector('.cr-list__table')).toBeNull();
+
+		await jest.advanceTimersByTimeAsync(999);
+		fixture.detectChanges();
+		expect(el.querySelector('.cr-list__loading')).not.toBeNull(); // still pending just before the latency elapses
+
+		await jest.advanceTimersByTimeAsync(1);
+		fixture.detectChanges();
+		expect(el.querySelector('.cr-list__loading')).toBeNull();
+		expect(el.querySelectorAll('.cr-list__row').length).toBe(3);
+		expect(el.querySelector('.cr-list')?.getAttribute('aria-busy')).toBe('false');
+	});
+
+	it('shows the error state with Retry, and Retry recovers', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrListComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		TestBed.inject(CrApiService).failNext = true;
+		const fixture = TestBed.createComponent(CrListComponent);
+		fixture.detectChanges();
+		await flush();
+		fixture.detectChanges();
+
+		const el: HTMLElement = fixture.nativeElement;
+		const error = el.querySelector('.cr-list__error');
+		expect(error?.textContent).toContain('Network error');
+		expect(el.querySelector('.cr-list__table')).toBeNull();
+
+		(error?.querySelector('button') as HTMLButtonElement).click(); // Retry (failNext reset itself)
+		fixture.detectChanges();
+		expect(el.querySelector('.cr-list__loading')).not.toBeNull();
+		await flush();
+		fixture.detectChanges();
+		expect(el.querySelector('.cr-list__error')).toBeNull();
+		expect(el.querySelectorAll('.cr-list__row').length).toBe(3);
+	});
+});
+
+describe('CrListComponent row presentation and selection', () => {
+	const rowFor = (fixture: ComponentFixture<CrListComponent>, id: string): HTMLTableRowElement =>
+		Array.from(fixture.nativeElement.querySelectorAll('.cr-list__row') as NodeListOf<HTMLTableRowElement>).find(
+			(row) => (row.querySelector('td')?.textContent ?? '').trim() === id,
+		) as HTMLTableRowElement;
+
+	it('formats each delta with currency and sign', async () => {
+		const fixture = await render(users.approver);
+		const delta = (id: string) => rowFor(fixture, id).querySelector('.cr-list__delta')?.textContent?.trim();
+		expect(delta('CR-1')).toBe('+USD 500.00');
+		expect(delta('CR-2')).toBe('USD 0.00');
+	});
+
+	it('renders a real button per row that emits select once when activated', async () => {
+		const fixture = await render(users.approver);
+		const emitted: string[] = [];
+		fixture.componentInstance.select.subscribe((id: string) => emitted.push(id));
+
+		const button = rowFor(fixture, 'CR-2').querySelector('button.cr-list__open') as HTMLButtonElement;
+		expect(button.type).toBe('button');
+		expect(button.textContent?.trim()).toBe('Replace SKU-B supplier');
+		button.click(); // keyboard Enter/Space on a button dispatches this same click event
+		expect(emitted).toEqual(['CR-2']);
+	});
+
+	it('still emits select when the row itself is clicked', async () => {
+		const fixture = await render(users.approver);
+		const emitted: string[] = [];
+		fixture.componentInstance.select.subscribe((id: string) => emitted.push(id));
+		rowFor(fixture, 'CR-3').click();
+		expect(emitted).toEqual(['CR-3']);
+	});
+
+	it('highlights the selected row and marks it aria-current, and follows selectedId changes', async () => {
+		const fixture = await render(users.approver);
+		const isCurrent = (id: string) => rowFor(fixture, id).querySelector('.cr-list__open')?.getAttribute('aria-current');
+
+		fixture.componentInstance.selectedId = 'CR-1';
+		fixture.detectChanges();
+		expect(rowFor(fixture, 'CR-1').classList).toContain('cr-list__row--selected');
+		expect(isCurrent('CR-1')).toBe('true');
+		expect(isCurrent('CR-2')).toBeNull();
+
+		fixture.componentInstance.selectedId = 'CR-2';
+		fixture.detectChanges();
+		expect(rowFor(fixture, 'CR-1').classList).not.toContain('cr-list__row--selected');
+		expect(isCurrent('CR-1')).toBeNull();
+		expect(isCurrent('CR-2')).toBe('true');
 	});
 });
