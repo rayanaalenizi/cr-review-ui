@@ -149,14 +149,17 @@
 
 		<div class="cr-detail__columns">
 			<!-- Actions -->
-			<section class="cr-actions cr-section card" aria-label="Decision" [attr.aria-busy]="submitting || checking">
+			<section #decision class="cr-actions cr-section card" aria-label="Decision" [attr.aria-busy]="submitting || checking">
 				<div class="cr-section__head">
 					<h3>Decision</h3>
 				</div>
-				<!-- Always rendered, so screen readers announce the message when it appears; empty ones take no room. -->
+				<!-- Always rendered, so screen readers announce the message when it appears; empty ones take no room.
+				     Focusable (tabindex -1) only while it has a message: keyboard focus lands here after a decision. -->
 				<p
+					#notice
 					id="cr-actions-success"
 					class="cr-actions__success callout"
+					[attr.tabindex]="actionSuccess ? -1 : null"
 					[class.callout--empty]="!actionSuccess"
 					role="status"
 					[attr.data-tone]="actionSuccessTone"
@@ -170,12 +173,13 @@
 				<div *ngIf="unconfirmed" class="cr-actions__unconfirmed callout" data-tone="warning" role="alert">
 					<div class="callout__body">
 						<p>{{ unconfirmedMessage }}</p>
-						<button type="button" class="cr-actions__reload btn btn--sm" (click)="retry()">Reload</button>
+						<button #reloadBtn type="button" class="cr-actions__reload btn btn--sm" (click)="retry()">Reload</button>
 					</div>
 				</div>
 
 				<div class="cr-actions__approve-row">
 					<button
+						#approveBtn
 						type="button"
 						class="cr-actions__approve btn btn--primary"
 						[class.btn--busy]="approveBusy"
@@ -215,6 +219,7 @@
 						</p>
 					</div>
 					<button
+						#rejectBtn
 						type="button"
 						class="cr-actions__reject-btn btn btn--danger"
 						[class.btn--busy]="rejectBusy"

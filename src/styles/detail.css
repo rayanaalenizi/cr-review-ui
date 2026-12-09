@@ -570,6 +570,13 @@ ins.cr-diff__field--changed {
 .cr-actions .cr-section__head {
 	margin-bottom: 0;
 }
+/* Keyboard focus lands on the outcome notice after a decision (QA-010): a solid ring that stands out
+   on the tinted callout, instead of the quieter dashed one other tabindex="-1" targets get. */
+.cr-actions__success:focus-visible {
+	outline: 2px solid var(--color-focus);
+	outline-offset: 2px;
+	border-radius: var(--radius-md);
+}
 .cr-actions__approve-row {
 	display: flex;
 	flex-wrap: wrap;
