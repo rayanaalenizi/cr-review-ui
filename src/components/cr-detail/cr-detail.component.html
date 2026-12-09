@@ -67,8 +67,7 @@
 				<table class="cr-diff__table">
 					<thead>
 						<tr>
-							<th>SKU</th>
-							<th>Description</th>
+							<th>Item</th>
 							<th>Change</th>
 							<th class="cr-diff__head-before">Before</th>
 							<th class="cr-diff__head-after">After</th>
@@ -76,14 +75,17 @@
 					</thead>
 					<tbody>
 						<tr *ngFor="let row of v.diff; trackBy: trackBySku" class="cr-diff__row" [attr.data-kind]="row.kind">
-							<td class="cr-diff__sku">{{ row.sku }}</td>
-							<td class="cr-diff__description">
-								<ng-container *ngIf="row.changed.description; else sameDescription">
-									<del class="cr-diff__field--changed">{{ row.baseline?.description }}</del>
-									<span class="cr-diff__arrow">→</span>
-									<ins class="cr-diff__field--changed">{{ row.proposed?.description }}</ins>
-								</ng-container>
-								<ng-template #sameDescription>{{ (row.proposed ?? row.baseline)?.description }}</ng-template>
+							<!-- SKU above its description in one cell, so the table fits the detail pane without scrolling. -->
+							<td class="cr-diff__item">
+								<span class="cr-diff__sku">{{ row.sku }}</span>
+								<span class="cr-diff__description">
+									<ng-container *ngIf="row.changed.description; else sameDescription">
+										<del class="cr-diff__field--changed">{{ row.baseline?.description }}</del>
+										<span class="cr-diff__arrow"> → </span>
+										<ins class="cr-diff__field--changed">{{ row.proposed?.description }}</ins>
+									</ng-container>
+									<ng-template #sameDescription>{{ (row.proposed ?? row.baseline)?.description }}</ng-template>
+								</span>
 							</td>
 							<td class="cr-diff__kind">
 								<span class="cr-kind" [attr.data-kind]="row.kind"
@@ -94,20 +96,24 @@
 							</td>
 							<td class="cr-diff__before">
 								<ng-container *ngIf="row.baseline as b; else none">
-									<span class="cr-diff__qty" [class.cr-diff__field--changed]="row.changed.quantity">{{ b.quantity }}</span>
-									×
-									<span class="cr-diff__price" [class.cr-diff__field--changed]="row.changed.unitPrice">{{ fmt(b.unitPrice) }}</span>
-									=
-									<span class="cr-diff__line-total">{{ fmt(row.baselineLineTotal ?? 0) }}</span>
+									<!-- Quantity × price on one line, = line total below it. The space before = sits inside the span. -->
+									<span class="cr-diff__calc"
+										><span class="cr-diff__qty" [class.cr-diff__field--changed]="row.changed.quantity">{{ b.quantity }}</span> ×
+										<span class="cr-diff__price" [class.cr-diff__field--changed]="row.changed.unitPrice">{{ fmt(b.unitPrice) }}</span></span
+									><span class="cr-diff__result">
+										= <span class="cr-diff__line-total">{{ fmt(row.baselineLineTotal ?? 0) }}</span></span
+									>
 								</ng-container>
 							</td>
 							<td class="cr-diff__after">
 								<ng-container *ngIf="row.proposed as p; else none">
-									<span class="cr-diff__qty" [class.cr-diff__field--changed]="row.changed.quantity">{{ p.quantity }}</span>
-									×
-									<span class="cr-diff__price" [class.cr-diff__field--changed]="row.changed.unitPrice">{{ fmt(p.unitPrice) }}</span>
-									=
-									<span class="cr-diff__line-total">{{ fmt(row.proposedLineTotal ?? 0) }}</span>
+									<!-- Quantity × price on one line, = line total below it. The space before = sits inside the span. -->
+									<span class="cr-diff__calc"
+										><span class="cr-diff__qty" [class.cr-diff__field--changed]="row.changed.quantity">{{ p.quantity }}</span> ×
+										<span class="cr-diff__price" [class.cr-diff__field--changed]="row.changed.unitPrice">{{ fmt(p.unitPrice) }}</span></span
+									><span class="cr-diff__result">
+										= <span class="cr-diff__line-total">{{ fmt(row.proposedLineTotal ?? 0) }}</span></span
+									>
 									<!-- Screen readers do not announce bold or highlight, so say which field changed in words. -->
 									<ng-container *ngIf="row.baseline as b">
 										<span *ngIf="row.changed.quantity" class="cr-diff__sr-change visually-hidden">
@@ -123,7 +129,7 @@
 					</tbody>
 					<tfoot>
 						<tr class="cr-diff__totals">
-							<th scope="row" colspan="3">Total (Δ {{ fmtSigned(v.delta) }})</th>
+							<th scope="row" colspan="2">Total (Δ {{ fmtSigned(v.delta) }})</th>
 							<td class="cr-diff__baseline-total">{{ fmt(v.baselineTotal) }}</td>
 							<td class="cr-diff__proposed-total">{{ fmt(v.proposedTotal) }}</td>
 						</tr>

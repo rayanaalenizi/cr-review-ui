@@ -136,13 +136,16 @@
 }
 
 /* ---------- Diff table ---------- */
+.cr-diff {
+	container: cr-diff / inline-size;
+}
 .cr-diff__scroll {
 	overflow-x: auto;
 	margin: 0 calc(-1 * var(--space-5));
 	padding: 0 var(--space-5);
 }
 .cr-diff__table {
-	min-width: 40rem; /* below this the table scrolls sideways inside its card instead of crushing cells */
+	min-width: 30rem; /* below this the table scrolls sideways inside its card instead of crushing cells */
 	font-size: var(--text-md);
 }
 .cr-diff__table th,
@@ -189,9 +192,10 @@
 }
 
 .cr-diff__sku {
-	color: var(--color-text-strong);
+	margin-bottom: 0.125rem;
+	color: var(--color-text-muted);
 	font-family: var(--font-mono);
-	font-size: var(--text-sm);
+	font-size: var(--text-xs);
 	white-space: nowrap;
 }
 /* Kind of change: a left bar on the row plus a badge with icon and text. */
@@ -277,6 +281,12 @@
 .cr-diff__row[data-kind='unchanged'] .cr-diff__after {
 	color: inherit;
 }
+/* Quantity × price on the first line, = line total on the second: keeps the Before/After columns narrow. */
+.cr-diff__calc,
+.cr-diff__result {
+	display: block;
+	white-space: nowrap;
+}
 .cr-diff__line-total {
 	font-weight: var(--weight-semibold);
 }
@@ -300,8 +310,25 @@ ins.cr-diff__field--changed {
 	color: var(--warning-fg);
 	text-decoration: none;
 }
+/* A narrow diff card (the two-pane layout around 1024px): tighter cells instead of a scrollbar. */
+@container cr-diff (max-width: 600px) {
+	.cr-diff__table th,
+	.cr-diff__table td {
+		padding-left: var(--space-2);
+		padding-right: var(--space-2);
+	}
+}
+
+/* Item cell: SKU on top, description below. */
+.cr-diff__sku,
 .cr-diff__description {
-	min-width: 10rem;
+	display: block;
+}
+.cr-diff__item {
+	min-width: 6rem;
+}
+.cr-diff__arrow {
+	white-space: pre;
 }
 .cr-diff__arrow {
 	color: var(--gray-400);
