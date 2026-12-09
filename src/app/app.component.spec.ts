@@ -36,6 +36,17 @@ describe('AppComponent user switch', () => {
 		expect(el(fixture).querySelector('.cr-detail__header h2')?.textContent).toContain('Add 1 unit of SKU-A');
 	});
 
+	it('names each "Acting as" option by user, role and org, with the current user selected', async () => {
+		const fixture = await renderShell();
+		const select = el(fixture).querySelector('.app-header select') as HTMLSelectElement;
+		expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual([
+			'mona · approver · org-alpha',
+			'val · viewer · org-alpha',
+			'bob · otherOrg · org-beta',
+		]);
+		expect(select.value).toBe('approver');
+	});
+
 	it('clears the selection on a user switch instead of loading a CR from the previous org', async () => {
 		const fixture = await renderShell();
 		const getSpy = jest.spyOn(TestBed.inject(CrApiService), 'getChangeRequest');
