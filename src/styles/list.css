@@ -1,6 +1,7 @@
 /* Change request list: card, filter, table rows, skeleton, empty and error states. */
 
 .cr-list {
+	container: cr-list / inline-size;
 	overflow: hidden; /* keeps row backgrounds inside the card's rounded corners */
 }
 
@@ -86,7 +87,9 @@
 	font-size: var(--text-sm);
 	white-space: nowrap;
 }
+/* The title column takes all spare width; the others shrink to their content (they never wrap). */
 .cr-list__title {
+	width: 100%;
 	overflow-wrap: break-word; /* titles wrap between words; only an over-long word is broken */
 }
 .cr-list__open {
@@ -152,8 +155,12 @@ td.cr-list__delta[data-sign='zero'] {
 	border-radius: var(--radius-pill);
 }
 
-/* ---------- Narrow screens: tighter cells; a long status label may wrap inside its pill ---------- */
-@media (max-width: 480px) {
+/*
+ * ---------- A narrow list card: tighter cells; a long status label may wrap inside its pill ----------
+ * A container query, not a media query: the card is narrow both on phones and in the 400px
+ * column next to the detail pane, and what matters is the card's own width.
+ */
+@container cr-list (max-width: 440px) {
 	.cr-list__header {
 		padding: var(--space-3) var(--space-4);
 	}

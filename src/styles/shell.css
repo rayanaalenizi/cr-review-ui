@@ -111,7 +111,8 @@
 .app-layout {
 	display: grid;
 	/* minmax(0, …) lets each column shrink to its track instead of growing to fit its content. */
-	grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+	/* The list grows from 400px to 500px on wide screens; the detail takes the rest. */
+	grid-template-columns: minmax(0, clamp(400px, 34vw, 500px)) minmax(0, 1fr);
 	gap: var(--space-6);
 	max-width: 1320px;
 	margin: 0 auto;
