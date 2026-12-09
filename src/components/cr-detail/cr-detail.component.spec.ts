@@ -32,3 +32,28 @@ describe('CrDetailComponent', () => {
 		expect(approveBtn.disabled).toBe(true);
 	});
 });
+
+describe('CrDetailComponent permission gating', () => {
+	const approveButton = (fixture: ComponentFixture<CrDetailComponent>): HTMLButtonElement =>
+		fixture.nativeElement.querySelector('.cr-actions__approve');
+	const rejectForm = (fixture: ComponentFixture<CrDetailComponent>): HTMLElement | null =>
+		fixture.nativeElement.querySelector('.cr-actions__reject');
+
+	it('enables Approve and shows the reject form for an org approver on a pending CR', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		expect(approveButton(fixture).disabled).toBe(false);
+		expect(rejectForm(fixture)).not.toBeNull();
+	});
+
+	it('disables Approve and hides the reject form for a read-only viewer', async () => {
+		const fixture = await render(users.viewer, 'CR-1');
+		expect(approveButton(fixture).disabled).toBe(true);
+		expect(rejectForm(fixture)).toBeNull();
+	});
+
+	it('disables Approve and hides the reject form for an approver on an already-applied CR', async () => {
+		const fixture = await render(users.approver, 'CR-2'); // CR-2 is APPLIED
+		expect(approveButton(fixture).disabled).toBe(true);
+		expect(rejectForm(fixture)).toBeNull();
+	});
+});
