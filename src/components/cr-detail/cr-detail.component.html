@@ -6,13 +6,13 @@
 		<button type="button" (click)="load()">Retry</button>
 	</div>
 
-	<ng-container *ngIf="state.status === 'loaded' && detail as cr">
+	<ng-container *ngIf="state.status === 'loaded' && view as v">
 		<header class="cr-detail__header">
-			<h2>{{ cr.title }}</h2>
-			<span class="cr-status" [attr.data-status]="cr.status">{{ cr.status }}</span>
+			<h2>{{ v.cr.title }}</h2>
+			<span class="cr-status" [attr.data-status]="v.cr.status">{{ v.cr.status }}</span>
 			<p class="cr-detail__totals">
-				{{ fmt(cr.baselineTotal) }} → {{ fmt(cr.newTotal) }}
-				<strong class="cr-detail__delta">(Δ {{ fmt(cr.delta) }})</strong>
+				{{ fmt(v.baselineTotal) }} → {{ fmt(v.proposedTotal) }}
+				<strong class="cr-detail__delta">(Δ {{ fmtSigned(v.delta) }})</strong>
 			</p>
 		</header>
 
@@ -21,28 +21,68 @@
 			<h3>Proposed changes</h3>
 			<table class="cr-diff__table">
 				<thead>
-					<tr><th>SKU</th><th>Change</th><th>Before</th><th>After</th></tr>
+					<tr>
+						<th>SKU</th>
+						<th>Description</th>
+						<th>Change</th>
+						<th>Before</th>
+						<th>After</th>
+					</tr>
 				</thead>
 				<tbody>
-					<tr *ngFor="let row of diff" class="cr-diff__row" [attr.data-kind]="row.kind">
+					<tr *ngFor="let row of v.diff; trackBy: trackBySku" class="cr-diff__row" [attr.data-kind]="row.kind">
 						<td>{{ row.sku }}</td>
+						<td class="cr-diff__description">
+							<ng-container *ngIf="row.changed.description; else sameDescription">
+								<del class="cr-diff__field--changed">{{ row.baseline?.description }}</del>
+								→
+								<ins class="cr-diff__field--changed">{{ row.proposed?.description }}</ins>
+							</ng-container>
+							<ng-template #sameDescription>{{ (row.proposed ?? row.baseline)?.description }}</ng-template>
+						</td>
 						<td class="cr-diff__kind">{{ row.kind }}</td>
-						<td>{{ row.baseline ? row.baseline.quantity + ' × ' + fmt(row.baseline.unitPrice) : '—' }}</td>
-						<td>{{ row.proposed ? row.proposed.quantity + ' × ' + fmt(row.proposed.unitPrice) : '—' }}</td>
+						<td class="cr-diff__before">
+							<ng-container *ngIf="row.baseline as b; else none">
+								<span class="cr-diff__qty" [class.cr-diff__field--changed]="row.changed.quantity">{{ b.quantity }}</span>
+								×
+								<span class="cr-diff__price" [class.cr-diff__field--changed]="row.changed.unitPrice">{{ fmt(b.unitPrice) }}</span>
+								=
+								<span class="cr-diff__line-total">{{ fmt(row.baselineLineTotal ?? 0) }}</span>
+							</ng-container>
+						</td>
+						<td class="cr-diff__after">
+							<ng-container *ngIf="row.proposed as p; else none">
+								<span class="cr-diff__qty" [class.cr-diff__field--changed]="row.changed.quantity">{{ p.quantity }}</span>
+								×
+								<span class="cr-diff__price" [class.cr-diff__field--changed]="row.changed.unitPrice">{{ fmt(p.unitPrice) }}</span>
+								=
+								<span class="cr-diff__line-total">{{ fmt(row.proposedLineTotal ?? 0) }}</span>
+							</ng-container>
+						</td>
 					</tr>
 				</tbody>
+				<tfoot>
+					<tr class="cr-diff__totals">
+						<th scope="row" colspan="3">Total (Δ {{ fmtSigned(v.delta) }})</th>
+						<td class="cr-diff__baseline-total">{{ fmt(v.baselineTotal) }}</td>
+						<td class="cr-diff__proposed-total">{{ fmt(v.proposedTotal) }}</td>
+					</tr>
+				</tfoot>
 			</table>
+			<ng-template #none>—</ng-template>
 		</section>
 
-		<!-- Approval timeline -->
+		<!-- Approval timeline, oldest first -->
 		<section class="cr-timeline">
 			<h3>Timeline</h3>
 			<ol class="cr-timeline__list">
-				<li *ngFor="let entry of timeline" class="cr-timeline__entry">
-					<span class="cr-timeline__action">{{ entry.action }}</span>
+				<li *ngFor="let entry of v.timeline; trackBy: trackByIndex" class="cr-timeline__entry" [attr.data-action]="entry.action">
+					<span class="cr-timeline__action">{{ entry.label }}</span>
+					by
 					<span class="cr-timeline__by">{{ entry.byUserId }}</span>
-					<span class="cr-timeline__at">{{ entry.at }}</span>
-					<span *ngIf="entry.note" class="cr-timeline__note">{{ entry.note }}</span>
+					on
+					<time class="cr-timeline__at" [attr.datetime]="entry.at">{{ entry.at | date: "d MMM y, HH:mm 'UTC'" : 'UTC' }}</time>
+					<span *ngIf="entry.note" class="cr-timeline__note">: {{ entry.note }}</span>
 				</li>
 			</ol>
 		</section>

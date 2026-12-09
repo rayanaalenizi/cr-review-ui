@@ -1,13 +1,13 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnChanges, OnInit, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { CrApiService } from '../../api/cr-api.service';
 import { SessionService } from '../../session/session.service';
-import { CrDetail, TimelineEntry } from '../../models/cr.models';
+import { CrDetail } from '../../models/cr.models';
 import { idle, loading, ViewState } from '../../common/view-state';
-import { computeDiff, DiffRow } from '../diff.util';
-import { formatMoney } from '../../common/money.util';
+import { formatMoney, formatSignedMoney } from '../../common/money.util';
 import { canActOnCr } from '../../common/permissions';
+import { buildDetailView, CrDetailView, DiffRowView, TimelineItemView } from './cr-detail.view';
 
 /**
  * Change Request DETAIL page: loads a CR and renders the diff/preview, the approval timeline, and
@@ -19,45 +19,70 @@ import { canActOnCr } from '../../common/permissions';
 	standalone: true,
 	imports: [CommonModule, ReactiveFormsModule],
 	templateUrl: './cr-detail.component.html',
+	styles: ['.cr-diff__field--changed { font-weight: 600; }', '.cr-diff__totals th, .cr-diff__totals td { border-top: 2px solid #ccc; }'],
 })
-export class CrDetailComponent implements OnInit {
+export class CrDetailComponent implements OnInit, OnChanges {
 	@Input() id!: string;
 
-	state: ViewState<CrDetail> = idle();
+	/** The loaded CR together with its display data, built once per load by `buildDetailView`. */
+	state: ViewState<CrDetailView> = idle();
 	submitting = false;
 	actionError?: string;
 	// TODO: add validation so the form is invalid until a reason is entered.
 	rejectControl = new FormControl('', { nonNullable: true });
 
+	/** Incremented by every load(); a response is applied only if no newer load started since. */
+	private loadSeq = 0;
+
 	constructor(private readonly api: CrApiService, private readonly session: SessionService) {}
 
+	/** First load. Covers both a template binding and a test that sets `id` directly (no ngOnChanges then). */
 	ngOnInit(): void {
 		void this.load();
 	}
 
+	/**
+	 * Later `id` changes (the user clicked another row): reset per-CR UI state and reload.
+	 * The first change is skipped because ngOnInit, which runs right after it, already loads.
+	 */
+	ngOnChanges(changes: SimpleChanges): void {
+		const idChange = changes['id'];
+		if (!idChange || idChange.firstChange) return;
+		this.actionError = undefined;
+		this.rejectControl.reset();
+		void this.load();
+	}
+
 	async load(): Promise<void> {
+		const seq = ++this.loadSeq;
 		this.state = loading();
 		this.actionError = undefined;
 		try {
 			const detail = await this.api.getChangeRequest(this.session.user, this.id);
-			this.state = { status: 'loaded', data: detail };
+			if (seq !== this.loadSeq) return; // a newer load started while this one was in flight
+			this.state = { status: 'loaded', data: buildDetailView(detail) };
 		} catch (err) {
+			if (seq !== this.loadSeq) return;
 			this.state = { status: 'error', data: null, error: (err as Error).message };
 		}
 	}
 
 	get detail(): CrDetail | null {
+		return this.state.data?.cr ?? null;
+	}
+
+	get view(): CrDetailView | null {
 		return this.state.data;
 	}
 
-	get diff(): DiffRow[] {
-		return this.detail ? computeDiff(this.detail.baselineLineItems, this.detail.proposedLineItems) : [];
+	/** Diff rows for the preview panel. The same array on every call until the next load. */
+	get diff(): DiffRowView[] {
+		return this.state.data?.diff ?? [];
 	}
 
-	/** Approval timeline, oldest-first. */
-	get timeline(): TimelineEntry[] {
-		// TODO: return the audit entries ordered chronologically (oldest first).
-		return this.detail?.audit ?? [];
+	/** Approval timeline, oldest-first. The same array on every call until the next load. */
+	get timeline(): TimelineItemView[] {
+		return this.state.data?.timeline ?? [];
 	}
 
 	/** Whether the current user may approve the loaded CR: it awaits approval and their policy scope covers it. */
@@ -77,6 +102,19 @@ export class CrDetailComponent implements OnInit {
 
 	fmt(amount: number): string {
 		return this.detail ? formatMoney(amount, this.detail.currency) : String(amount);
+	}
+
+	/** Signed amount, e.g. +USD 500.00, for the delta. */
+	fmtSigned(amount: number): string {
+		return this.detail ? formatSignedMoney(amount, this.detail.currency) : String(amount);
+	}
+
+	trackBySku(_index: number, row: DiffRowView): string {
+		return row.sku;
+	}
+
+	trackByIndex(index: number): number {
+		return index;
 	}
 
 	async approve(): Promise<void> {
