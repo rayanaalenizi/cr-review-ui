@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AppComponent } from './app.component';
 import { CrApiService } from '../api/cr-api.service';
+import { users } from '../api/fixtures';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -127,6 +128,102 @@ describe('AppComponent list refresh after an action', () => {
 
 		await approve(fixture);
 		await settle(fixture); // the reconcile re-read
+
+		expect(listRow(fixture, 'CR-1')?.querySelector('.cr-status')?.textContent?.trim()).toBe('Approved');
+	});
+
+	describe('when the user opens another CR while the approve is in flight (QA-006)', () => {
+		const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+		const LATENCY = 20;
+		const status = (fixture: ComponentFixture<AppComponent>, id: string) =>
+			listRow(fixture, id)?.querySelector('.cr-status')?.textContent?.trim();
+		const approveThenOpenCr2 = async (fixture: ComponentFixture<AppComponent>): Promise<void> => {
+			(el(fixture).querySelector('.cr-actions__approve') as HTMLButtonElement).click();
+			fixture.detectChanges();
+			(el(fixture).querySelectorAll('.cr-list__open')[1] as HTMLButtonElement).click(); // CR-2, before the approve returns
+			fixture.detectChanges();
+			await wait(LATENCY * 6); // the approve, a re-read if it failed, and the CR-2 load all finish
+			await settle(fixture);
+		};
+		const expectCr2WithoutMessages = (fixture: ComponentFixture<AppComponent>): void => {
+			expect(el(fixture).querySelector('.cr-detail__header h2')?.textContent).toContain('Replace SKU-B supplier');
+			expect(el(fixture).querySelector('.cr-actions__success')?.textContent?.trim()).toBe('');
+			expect(el(fixture).querySelector('.cr-actions__error')).toBeNull();
+			expect(el(fixture).querySelector('.cr-actions__unconfirmed')).toBeNull();
+		};
+		const approvals = async (): Promise<number> => {
+			const api = TestBed.inject(CrApiService);
+			const latency = api.latencyMs;
+			api.latencyMs = 0;
+			const cr = await api.getChangeRequest(users.approver, 'CR-1');
+			api.latencyMs = latency;
+			return cr.audit.filter((a) => a.action === 'APPROVE').length;
+		};
+
+		it('the CR-1 row ends Approved, while the detail shows CR-2 with no action messages', async () => {
+			const fixture = await renderShell();
+			TestBed.inject(CrApiService).latencyMs = LATENCY;
+
+			await approveThenOpenCr2(fixture);
+
+			expect(status(fixture, 'CR-1')).toBe('Approved');
+			expectCr2WithoutMessages(fixture);
+			expect(await approvals()).toBe(1);
+		});
+
+		it('a failed approve that was applied anyway still ends Approved in the list (background re-read)', async () => {
+			const fixture = await renderShell();
+			const api = TestBed.inject(CrApiService);
+			api.latencyMs = LATENCY;
+			api.failNext = true; // consumed by the approve, which the mock has already written to its store
+
+			await approveThenOpenCr2(fixture);
+
+			expect(api.failNext).toBe(false);
+			expect(status(fixture, 'CR-1')).toBe('Approved');
+			expectCr2WithoutMessages(fixture);
+			expect(await approvals()).toBe(1);
+		});
+
+		it('if the background re-read fails too, opening CR-1 again corrects the row (load emits)', async () => {
+			const fixture = await renderShell();
+			const api = TestBed.inject(CrApiService);
+			api.latencyMs = LATENCY;
+			api.failNext = true;
+			const realRead = api.getChangeRequest.bind(api);
+			let rereadFailed = false;
+			jest.spyOn(api, 'getChangeRequest').mockImplementation((user, id) => {
+				if (id === 'CR-1' && !rereadFailed) {
+					rereadFailed = true;
+					return Promise.reject(new Error('Network error'));
+				}
+				return realRead(user, id);
+			});
+
+			await approveThenOpenCr2(fixture);
+			expect(status(fixture, 'CR-1')).toBe('Pending approval'); // outcome unknown: nothing to tell the list yet
+
+			(el(fixture).querySelectorAll('.cr-list__open')[0] as HTMLButtonElement).click(); // reopen CR-1
+			fixture.detectChanges();
+			await wait(LATENCY * 3);
+			await settle(fixture);
+
+			expect(el(fixture).querySelector('.cr-detail .cr-status')?.textContent?.trim()).toBe('Approved');
+			expect(status(fixture, 'CR-1')).toBe('Approved');
+			expect(await approvals()).toBe(1);
+		});
+	});
+
+	it('a load that brings a newer copy of the CR updates its row (someone else changed it)', async () => {
+		const fixture = await renderShell();
+		const api = TestBed.inject(CrApiService);
+		await api.approve(users.approver, 'CR-1', '2030-01-01T00:00:00.000Z'); // a change the list never heard of
+		expect(listRow(fixture, 'CR-1')?.querySelector('.cr-status')?.textContent?.trim()).toBe('Pending approval');
+
+		(el(fixture).querySelectorAll('.cr-list__open')[1] as HTMLButtonElement).click();
+		await settle(fixture);
+		(el(fixture).querySelectorAll('.cr-list__open')[0] as HTMLButtonElement).click();
+		await settle(fixture);
 
 		expect(listRow(fixture, 'CR-1')?.querySelector('.cr-status')?.textContent?.trim()).toBe('Approved');
 	});

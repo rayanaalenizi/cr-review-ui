@@ -29,6 +29,27 @@ describe('CrDetailComponent', () => {
 		expect(fixture.nativeElement.querySelector('.cr-detail__header h2').textContent).toContain('Add 1 unit of SKU-A');
 	});
 
+	it('emits the loaded CR on every successful load, so the list can catch up with a newer copy', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const emitted: CrDetail[] = [];
+		fixture.componentInstance.changed.subscribe((cr) => emitted.push(cr));
+
+		await fixture.componentInstance.load();
+
+		expect(emitted).toEqual([details['CR-1']]);
+	});
+
+	it('emits nothing when a load fails', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const emitted: CrDetail[] = [];
+		fixture.componentInstance.changed.subscribe((cr) => emitted.push(cr));
+		TestBed.inject(CrApiService).failNext = true;
+
+		await fixture.componentInstance.load();
+
+		expect(emitted).toEqual([]);
+	});
+
 	it('disables Approve for a read-only viewer on a pending CR', async () => {
 		const fixture = await render(users.viewer, 'CR-1'); // viewer: cr_r_o only; CR-1 is PENDING_APPROVAL
 		const approveBtn: HTMLButtonElement = fixture.nativeElement.querySelector('.cr-actions__approve');
@@ -215,7 +236,7 @@ describe('CrDetailComponent when the id changes', () => {
 		expect(detail().actionError).toBeUndefined();
 	});
 
-	it('ignores an approve result that arrives after the user switched to another CR', async () => {
+	it('keeps a late approve result out of the pane after a CR switch, but still emits it for the list', async () => {
 		const { host, api, detail, title } = await renderHost();
 		host.detectChanges();
 		await flush();
@@ -233,7 +254,8 @@ describe('CrDetailComponent when the id changes', () => {
 		host.detectChanges();
 		expect(title()).toBe('Replace SKU-B supplier');
 
-		pending.resolve({ ...details['CR-1'], status: 'APPROVED' }); // the late CR-1 result
+		const late: CrDetail = { ...details['CR-1'], status: 'APPROVED' };
+		pending.resolve(late); // the late CR-1 result
 		await flush();
 		host.detectChanges();
 
@@ -242,7 +264,7 @@ describe('CrDetailComponent when the id changes', () => {
 		expect(host.nativeElement.querySelector('.cr-actions__success')?.textContent?.trim()).toBe('');
 		expect(host.nativeElement.querySelector('.cr-actions__success')?.hasAttribute('data-tone')).toBe(false);
 		expect(host.nativeElement.querySelector('.cr-actions__success')?.classList).toContain('callout--empty'); // takes no room
-		expect(emitted).toEqual([]);
+		expect(emitted.filter((cr) => cr.id === 'CR-1')).toEqual([late]); // QA-006: the server applied it; the list must hear it
 	});
 });
 
@@ -842,7 +864,7 @@ describe('CrDetailComponent after a failed action (re-read and reconcile, decisi
 });
 
 describe('CrDetailComponent switching CR during a re-read', () => {
-	it('ignores the re-read result of the previous CR', async () => {
+	it('keeps the re-read result of the previous CR out of the pane, but emits it when the CR changed', async () => {
 		TestBed.configureTestingModule({
 			imports: [HostComponent],
 			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
@@ -873,7 +895,8 @@ describe('CrDetailComponent switching CR during a re-read', () => {
 		host.detectChanges();
 		expect(title()).toBe('Replace SKU-B supplier');
 
-		reread.resolve({ ...details['CR-1'], status: 'APPROVED' }); // the late CR-1 re-read
+		const fresh: CrDetail = { ...details['CR-1'], status: 'APPROVED' };
+		reread.resolve(fresh); // the late CR-1 re-read
 		await flush();
 		host.detectChanges();
 
@@ -881,7 +904,43 @@ describe('CrDetailComponent switching CR during a re-read', () => {
 		expect(detail().action).toEqual({ status: 'idle' });
 		expect(host.nativeElement.querySelector('.cr-actions__success')?.textContent?.trim()).toBe('');
 		expect(host.nativeElement.querySelector('.cr-actions__error')).toBeNull();
-		expect(emitted).toEqual([]);
+		expect(emitted.filter((cr) => cr.id === 'CR-1')).toEqual([fresh]);
+	});
+
+	it('runs the re-read after a switch even when the failure arrives late, and emits nothing if the CR is unchanged', async () => {
+		TestBed.configureTestingModule({
+			imports: [HostComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		const api = TestBed.inject(CrApiService);
+		const host = TestBed.createComponent(HostComponent);
+		const detail = (): CrDetailComponent => host.debugElement.query(By.directive(CrDetailComponent)).componentInstance;
+		host.detectChanges();
+		await flush();
+		host.detectChanges();
+
+		const call = deferred<CrDetail>();
+		jest.spyOn(api, 'approve').mockReturnValue(call.promise);
+		const readSpy = jest.spyOn(api, 'getChangeRequest');
+		const emitted: CrDetail[] = [];
+		detail().changed.subscribe((cr) => emitted.push(cr));
+
+		(host.nativeElement.querySelector('.cr-actions__approve') as HTMLButtonElement).click();
+		host.componentInstance.id = 'CR-2';
+		host.detectChanges();
+		await flush();
+		host.detectChanges();
+
+		call.reject(new Error('Network error')); // not applied: the store still has CR-1 pending
+		await flush();
+		await flush();
+		host.detectChanges();
+
+		expect(readSpy).toHaveBeenCalledWith(users.approver, 'CR-1'); // the background re-read
+		expect(emitted.filter((cr) => cr.id === 'CR-1')).toEqual([]);
+		expect(detail().action).toEqual({ status: 'idle' });
+		expect(host.nativeElement.querySelector('.cr-actions__error')).toBeNull();
 	});
 });
 
