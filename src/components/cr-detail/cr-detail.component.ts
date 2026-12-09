@@ -40,8 +40,11 @@ import {
 export class CrDetailComponent implements OnInit, OnChanges {
 	@Input() id!: string;
 
-	/** The loaded CR together with its display data, built once per load by `buildDetailView`. */
-	/** Emits the updated CR after a successful Approve or Reject, so the shell can refresh the list. */
+	/**
+	 * Emits the server's copy of a CR after Approve or Reject (or the re-read after a failed one), so the
+	 * shell can refresh the list. It also fires when the result arrives after the user moved to another
+	 * CR: the pane ignores a stale result, but the list must not.
+	 */
 	@Output() changed = new EventEmitter<CrDetail>();
 
 	/** The loaded CR together with its display data, built once per load by `buildDetailView`. */
@@ -269,14 +272,20 @@ export class CrDetailComponent implements OnInit, OnChanges {
 		this.rejectControl.disable();
 		try {
 			const updated = await call(this.session.user, cr);
-			if (seq !== this.loadSeq) return;
+			if (seq !== this.loadSeq) {
+				// The user moved on: this pane now shows something else, so leave its state and messages
+				// alone. But the server did change the CR, and the list must still hear about it (QA-006).
+				this.changed.emit(updated);
+				return;
+			}
 			this.state = { status: 'loaded', data: buildDetailView(updated) };
 			this.action = { status: 'succeeded', kind };
 			this.rejectControl.enable();
 			if (kind === 'reject') this.rejectControl.reset();
 			this.changed.emit(updated);
 		} catch (err) {
-			if (seq !== this.loadSeq) return;
+			// Even when the user moved on, the failed call may have been applied: afterActionFailed
+			// still re-reads it (without touching this pane) so the list can be corrected.
 			await this.afterActionFailed(kind, cr, seq, actionErrorMessage(kind, err));
 		}
 	}
@@ -287,25 +296,32 @@ export class CrDetailComponent implements OnInit, OnChanges {
 	 * the CR and the error on screen, keep the actions locked, and re-read the CR to learn the truth.
 	 * This uses its own getChangeRequest call, not load(): load() would reset the action state and
 	 * replace the CR with a loading message.
+	 *
+	 * If the user moved on (another CR, or a reload) before or during the re-read, it still runs but
+	 * only to tell the list: this pane's state and messages are no longer about this CR (QA-006).
 	 */
 	private async afterActionFailed(kind: ActionKind, cr: CrDetail, seq: number, message: string): Promise<void> {
-		this.action = { status: 'reconciling', kind, message }; // the reason field stays disabled
+		const isCurrent = (): boolean => seq === this.loadSeq;
+		if (isCurrent()) this.action = { status: 'reconciling', kind, message }; // the reason field stays disabled
 		const user = this.session.user;
 		let fresh: CrDetail;
 		try {
 			fresh = await this.api.getChangeRequest(user, cr.id);
 		} catch {
-			if (seq !== this.loadSeq) return;
+			if (!isCurrent()) return; // nothing learned; opening the CR again shows (and emits) its real state
 			// We cannot tell whether the action was applied, and the CR on screen may be stale.
 			// Stay locked; the user reloads (load() resets the action state) before trying again.
 			this.action = { status: 'unconfirmed', kind, message };
 			return;
 		}
-		if (seq !== this.loadSeq) return; // the user moved on (another CR, or a reload)
+		const outcome = reconcileOutcome(kind, cr, fresh, user.id);
+		if (!isCurrent()) {
+			if (outcome !== null) this.changed.emit(fresh); // the CR changed: the list must not keep the old status
+			return;
+		}
 
 		this.state = { status: 'loaded', data: buildDetailView(fresh) };
 		this.rejectControl.enable();
-		const outcome = reconcileOutcome(kind, cr, fresh, user.id);
 		if (outcome === null) {
 			// Unchanged: the action really did not happen, so a retry is safe. The typed reason is kept.
 			this.action = { status: 'failed', kind, message };
