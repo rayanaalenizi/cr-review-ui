@@ -1,4 +1,15 @@
-import { Component, ElementRef, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, ViewChild } from '@angular/core';
+import {
+	AfterViewChecked,
+	Component,
+	ElementRef,
+	EventEmitter,
+	Input,
+	OnChanges,
+	OnInit,
+	Output,
+	SimpleChanges,
+	ViewChild,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CrApiService } from '../../api/cr-api.service';
@@ -26,6 +37,9 @@ import {
 	UNCONFIRMED_MESSAGE,
 } from './cr-detail.actions';
 
+/** Where focus goes after an action: the outcome notice, the button that was used, or Reload. */
+type FocusTarget = 'notice' | ActionKind | 'reload';
+
 /**
  * Change Request DETAIL page: loads a CR and renders the diff/preview, the approval timeline, and
  * permission-aware Approve/Reject actions. `load`, the diff binding, and the template skeleton are
@@ -37,7 +51,7 @@ import {
 	imports: [CommonModule, ReactiveFormsModule],
 	templateUrl: './cr-detail.component.html',
 })
-export class CrDetailComponent implements OnInit, OnChanges {
+export class CrDetailComponent implements OnInit, OnChanges, AfterViewChecked {
 	@Input() id!: string;
 
 	/**
@@ -62,6 +76,20 @@ export class CrDetailComponent implements OnInit, OnChanges {
 	/** The pane itself (always rendered): the focus target after Retry, while the Retry button disappears. */
 	@ViewChild('region', { static: true }) private region?: ElementRef<HTMLElement>;
 
+	/** Focus targets after an action (QA-010). Inside *ngIf blocks, so not static: read after a view check. */
+	@ViewChild('decision') private decisionCard?: ElementRef<HTMLElement>;
+	@ViewChild('notice') private notice?: ElementRef<HTMLElement>;
+	@ViewChild('approveBtn') private approveBtn?: ElementRef<HTMLButtonElement>;
+	@ViewChild('rejectBtn') private rejectBtn?: ElementRef<HTMLButtonElement>;
+	@ViewChild('reloadBtn') private reloadBtn?: ElementRef<HTMLButtonElement>;
+
+	/**
+	 * Where keyboard focus goes once the view shows an action's outcome, or null. Set when the outcome
+	 * is applied, used (and cleared) in ngAfterViewChecked: only then is the notice filled in and the
+	 * button re-enabled, and the browser will not focus a disabled button or an empty notice.
+	 */
+	private focusAfterAction: FocusTarget | null = null;
+
 	readonly statusLabel = statusLabel;
 	/** 'up' | 'down' | 'zero' for the delta stat's tint (the sign is in its text too). */
 	readonly deltaSign = deltaSign;
@@ -70,6 +98,28 @@ export class CrDetailComponent implements OnInit, OnChanges {
 	private loadSeq = 0;
 
 	constructor(private readonly api: CrApiService, private readonly session: SessionService) {}
+
+	/**
+	 * QA-010: the used button is disabled (Approve) or removed (the reject form) while the action runs,
+	 * so the browser drops focus to <body>. Once the outcome is on screen, put focus back in the
+	 * Decision card. Only if focus is still lost or inside that card: if the user went elsewhere
+	 * during a slow call, leave them there.
+	 */
+	ngAfterViewChecked(): void {
+		const target = this.focusAfterAction;
+		if (!target) return;
+		this.focusAfterAction = null;
+		const card = this.decisionCard?.nativeElement;
+		const active = card?.ownerDocument.activeElement;
+		if (!card || (active && active !== card.ownerDocument.body && !card.contains(active))) return;
+		const targets: Record<FocusTarget, ElementRef<HTMLElement> | undefined> = {
+			notice: this.notice,
+			approve: this.approveBtn,
+			reject: this.rejectBtn,
+			reload: this.reloadBtn,
+		};
+		targets[target]?.nativeElement.focus();
+	}
 
 	/** First load. Covers both a template binding and a test that sets `id` directly (no ngOnChanges then). */
 	ngOnInit(): void {
@@ -92,6 +142,7 @@ export class CrDetailComponent implements OnInit, OnChanges {
 		const seq = ++this.loadSeq;
 		this.state = loading();
 		this.action = IDLE_ACTION;
+		this.focusAfterAction = null;
 		this.rejectControl.enable();
 		try {
 			const detail = await this.api.getChangeRequest(this.session.user, this.id);
@@ -306,6 +357,7 @@ export class CrDetailComponent implements OnInit, OnChanges {
 			}
 			this.state = { status: 'loaded', data: buildDetailView(updated) };
 			this.action = { status: 'succeeded', kind };
+			this.focusAfterAction = 'notice';
 			this.rejectControl.enable();
 			if (kind === 'reject') this.rejectControl.reset();
 			this.changed.emit(updated);
@@ -338,6 +390,7 @@ export class CrDetailComponent implements OnInit, OnChanges {
 			// We cannot tell whether the action was applied, and the CR on screen may be stale.
 			// Stay locked; the user reloads (load() resets the action state) before trying again.
 			this.action = { status: 'unconfirmed', kind, message };
+			this.focusAfterAction = 'reload'; // the only control that still works
 			return;
 		}
 		const outcome = reconcileOutcome(kind, cr, fresh, user.id);
@@ -351,10 +404,12 @@ export class CrDetailComponent implements OnInit, OnChanges {
 		if (outcome === null) {
 			// Unchanged: the action really did not happen, so a retry is safe. The typed reason is kept.
 			this.action = { status: 'failed', kind, message };
+			this.focusAfterAction = kind; // back on the button the user used, so a retry is one key away
 			return;
 		}
 		// The CR changed: show its real state as after a success, and tell the shell so the list refreshes.
 		this.action = { status: 'reconciled', kind, message: outcome.message, tone: outcome.tone };
+		this.focusAfterAction = 'notice';
 		if (kind === 'reject') this.rejectControl.reset();
 		this.changed.emit(fresh);
 	}

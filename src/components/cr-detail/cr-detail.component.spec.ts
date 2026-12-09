@@ -1051,3 +1051,126 @@ describe('CrDetailComponent presentation', () => {
 		expect(el(fixture).querySelector('.cr-actions__approve .spinner')).toBeNull();
 	});
 });
+
+describe('CrDetailComponent keyboard focus after a decision (QA-010)', () => {
+	const el = (fixture: ComponentFixture<CrDetailComponent>): HTMLElement => fixture.nativeElement;
+	const approveBtn = (fixture: ComponentFixture<CrDetailComponent>) =>
+		el(fixture).querySelector('.cr-actions__approve') as HTMLButtonElement;
+	const rejectBtn = (fixture: ComponentFixture<CrDetailComponent>) =>
+		el(fixture).querySelector('.cr-actions__reject-btn') as HTMLButtonElement;
+	const notice = (fixture: ComponentFixture<CrDetailComponent>) => el(fixture).querySelector('#cr-actions-success') as HTMLElement;
+	const typeReason = (fixture: ComponentFixture<CrDetailComponent>, value: string) => {
+		const box = el(fixture).querySelector('.cr-actions__reason') as HTMLTextAreaElement;
+		box.value = value;
+		box.dispatchEvent(new Event('input'));
+		fixture.detectChanges();
+	};
+	/**
+	 * Press a button the way a keyboard user does: focus it, activate it, then render. A real browser
+	 * drops focus to <body> when the focused button gets disabled; jsdom does not (and ignores blur() on a
+	 * disabled element), so the test re-enables it for a moment to blur it.
+	 */
+	const press = (fixture: ComponentFixture<CrDetailComponent>, button: HTMLButtonElement) => {
+		button.focus();
+		button.click();
+		fixture.detectChanges();
+		if (button.disabled) {
+			button.disabled = false;
+			button.blur();
+			button.disabled = true;
+		}
+	};
+	const settle = async (fixture: ComponentFixture<CrDetailComponent>) => {
+		await flush(); // the action call settles
+		await flush(); // a re-read after a failure settles
+		fixture.detectChanges();
+	};
+
+	it('moves focus to the confirmation after Approve, which is focusable only while it has a message', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		expect(notice(fixture).hasAttribute('tabindex')).toBe(false); // empty: not a focus stop
+
+		press(fixture, approveBtn(fixture));
+		await settle(fixture);
+
+		expect(notice(fixture).textContent?.trim()).toBe('Change request approved.');
+		expect(notice(fixture).getAttribute('tabindex')).toBe('-1');
+		expect(document.activeElement).toBe(notice(fixture));
+	});
+
+	it('moves focus to the confirmation after Reject, whose form is removed', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		typeReason(fixture, 'Too expensive');
+
+		press(fixture, rejectBtn(fixture));
+		await settle(fixture);
+
+		expect(el(fixture).querySelector('.cr-actions__reject')).toBeNull();
+		expect(notice(fixture).textContent?.trim()).toBe('Change request rejected.');
+		expect(document.activeElement).toBe(notice(fixture));
+	});
+
+	it('moves focus to the confirmation after a failed approve that turned out to be applied', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		TestBed.inject(CrApiService).failNext = true; // the mock applies the approve, then rejects the call
+
+		press(fixture, approveBtn(fixture));
+		await settle(fixture);
+
+		expect(notice(fixture).textContent?.trim()).toBe('Your approval went through, even though the response reported an error.');
+		expect(document.activeElement).toBe(notice(fixture));
+	});
+
+	it('returns focus to Approve after an approve that really failed, so a retry is one key away', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		jest.spyOn(TestBed.inject(CrApiService), 'approve').mockImplementation(failLater); // store untouched
+
+		press(fixture, approveBtn(fixture));
+		expect(document.activeElement).toBe(document.body); // lost while the call and the re-read run
+		await settle(fixture);
+
+		expect(el(fixture).querySelector('.cr-actions__error')).not.toBeNull();
+		expect(approveBtn(fixture).disabled).toBe(false);
+		expect(document.activeElement).toBe(approveBtn(fixture));
+	});
+
+	it('returns focus to Reject after a reject that really failed, with the reason kept', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		jest.spyOn(TestBed.inject(CrApiService), 'reject').mockImplementation(failLater);
+		typeReason(fixture, 'Too expensive');
+
+		press(fixture, rejectBtn(fixture));
+		await settle(fixture);
+
+		expect(fixture.componentInstance.rejectControl.value).toBe('Too expensive');
+		expect(document.activeElement).toBe(rejectBtn(fixture));
+	});
+
+	it('moves focus to Reload when the outcome cannot be confirmed', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const api = TestBed.inject(CrApiService);
+		jest.spyOn(api, 'approve').mockImplementation(failLater);
+		jest.spyOn(api, 'getChangeRequest').mockImplementationOnce(failLater);
+
+		press(fixture, approveBtn(fixture));
+		await settle(fixture);
+
+		expect(document.activeElement).toBe(el(fixture).querySelector('.cr-actions__reload'));
+	});
+
+	it('leaves focus alone if the user moved it elsewhere while the call was in flight', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const outside = document.createElement('button');
+		document.body.appendChild(outside);
+		try {
+			press(fixture, approveBtn(fixture));
+			outside.focus();
+			await settle(fixture);
+
+			expect(notice(fixture).textContent?.trim()).toBe('Change request approved.');
+			expect(document.activeElement).toBe(outside);
+		} finally {
+			outside.remove();
+		}
+	});
+});
