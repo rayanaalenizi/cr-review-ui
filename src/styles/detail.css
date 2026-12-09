@@ -1,0 +1,560 @@
+/* Change request detail: header and totals, diff table, timeline, decision panel. */
+
+.cr-detail {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-5);
+	min-width: 0;
+}
+.cr-detail:focus-visible {
+	border-radius: var(--radius-lg);
+}
+
+/* Shared section header inside the detail cards. */
+.cr-section {
+	padding: var(--space-5);
+}
+.cr-section__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-1) var(--space-3);
+	margin-bottom: var(--space-4);
+}
+.cr-section__meta {
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
+}
+
+/* ---------- Loading and error ---------- */
+.cr-detail__skeleton {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+	padding: var(--space-5);
+}
+.cr-detail__skeleton-eyebrow {
+	width: 30%;
+}
+.cr-detail__skeleton-title {
+	width: 60%;
+	height: 1.25rem;
+}
+.cr-detail__skeleton-stats {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--space-3);
+}
+.cr-detail__skeleton-stat {
+	height: 3.5rem;
+	border-radius: var(--radius-md);
+}
+.cr-detail__skeleton-line {
+	height: 2.25rem;
+	border-radius: var(--radius-md);
+}
+
+/* ---------- Header: id, agreement, title, status, totals ---------- */
+.cr-detail__header {
+	padding: var(--space-5);
+}
+.cr-detail__title-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-4);
+}
+.cr-detail__eyebrow {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	white-space: pre-wrap; /* keeps the spaces around the separator in a flex row */
+	margin-bottom: var(--space-1);
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
+}
+.cr-detail__eyebrow .mono {
+	color: var(--color-text);
+}
+.cr-detail__header .cr-status {
+	margin-top: 0.3rem;
+	font-size: var(--text-sm);
+}
+
+/* Totals as stat blocks: Before → After, then the change. Labels come from data-label. */
+.cr-detail__totals {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: stretch;
+	gap: var(--space-2);
+	margin-top: var(--space-5);
+}
+.cr-stat {
+	display: inline-flex;
+	flex: 1 1 8.5rem;
+	flex-direction: column;
+	gap: 0.125rem;
+	padding: var(--space-3) var(--space-4);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	background: var(--color-surface-sunken);
+	color: var(--color-text-strong);
+	font-size: var(--text-lg);
+	font-weight: var(--weight-semibold);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.cr-stat::before {
+	content: attr(data-label);
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
+	font-weight: var(--weight-semibold);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+.cr-stat__arrow {
+	display: inline-flex;
+	white-space: pre;
+	align-items: center;
+	color: var(--gray-400);
+	font-size: var(--text-lg);
+}
+.cr-stat--delta[data-sign='up'] {
+	border-color: #f1c7b3;
+	background: #fdf3ee;
+	color: var(--delta-up-fg);
+}
+.cr-stat--delta[data-sign='down'] {
+	border-color: var(--success-border);
+	background: var(--success-bg);
+	color: var(--delta-down-fg);
+}
+.cr-stat--delta[data-sign='zero'] {
+	color: var(--delta-zero-fg);
+}
+
+/* ---------- Diff table ---------- */
+.cr-diff__scroll {
+	overflow-x: auto;
+	margin: 0 calc(-1 * var(--space-5));
+	padding: 0 var(--space-5);
+}
+.cr-diff__table {
+	min-width: 40rem; /* below this the table scrolls sideways inside its card instead of crushing cells */
+	font-size: var(--text-md);
+}
+.cr-diff__table th,
+.cr-diff__table td {
+	padding: var(--space-3);
+	border-bottom: 1px solid var(--color-border);
+	text-align: left;
+	vertical-align: top;
+}
+.cr-diff__table thead th {
+	padding-top: var(--space-2);
+	padding-bottom: var(--space-2);
+	background: var(--color-surface-sunken);
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
+	font-weight: var(--weight-semibold);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+.cr-diff__table thead th:first-child {
+	border-top-left-radius: var(--radius-md);
+}
+.cr-diff__table thead th:last-child {
+	border-top-right-radius: var(--radius-md);
+}
+/* Before and after column headers carry a small marker that matches their cells. */
+.cr-diff__head-before::before,
+.cr-diff__head-after::before {
+	content: '';
+	display: inline-block;
+	width: 0.5rem;
+	height: 0.5rem;
+	margin-right: 0.4rem;
+	border-radius: 2px;
+	vertical-align: 0.05em;
+}
+.cr-diff__head-before::before {
+	border: 1px solid var(--gray-400);
+	background: var(--gray-100);
+}
+.cr-diff__head-after::before {
+	background: var(--brand-500);
+}
+
+.cr-diff__sku {
+	color: var(--color-text-strong);
+	font-family: var(--font-mono);
+	font-size: var(--text-sm);
+	white-space: nowrap;
+}
+/* Kind of change: a left bar on the row plus a badge with icon and text. */
+.cr-diff__row td:first-child {
+	box-shadow: inset 3px 0 0 transparent;
+}
+.cr-diff__row[data-kind='added'] td:first-child {
+	box-shadow: inset 3px 0 0 var(--success-solid);
+}
+.cr-diff__row[data-kind='removed'] td:first-child {
+	box-shadow: inset 3px 0 0 var(--danger-solid);
+}
+.cr-diff__row[data-kind='changed'] td:first-child {
+	box-shadow: inset 3px 0 0 #d08a1e;
+}
+.cr-diff__row[data-kind='added'] {
+	background: #f6fcf8;
+}
+.cr-diff__row[data-kind='removed'] {
+	background: #fefafa;
+}
+.cr-diff__row[data-kind='unchanged'] {
+	color: var(--color-text-muted);
+}
+
+.cr-kind {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.125rem 0.5rem 0.125rem 0.3rem;
+	border: 1px solid var(--status-draft-border);
+	border-radius: var(--radius-pill);
+	background: var(--gray-50);
+	color: var(--gray-600);
+	font-size: var(--text-xs);
+	font-weight: var(--weight-semibold);
+	white-space: nowrap;
+}
+.cr-kind__icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1rem;
+	height: 1rem;
+	border-radius: 50%;
+	background: currentColor;
+	font-weight: var(--weight-bold);
+	line-height: 1;
+}
+.cr-kind__icon > span {
+	color: var(--gray-0);
+}
+.cr-kind[data-kind='added'] {
+	border-color: var(--success-border);
+	background: var(--success-bg);
+	color: var(--success-fg);
+}
+.cr-kind[data-kind='removed'] {
+	border-color: var(--danger-border);
+	background: var(--danger-bg);
+	color: var(--danger-fg);
+}
+.cr-kind[data-kind='changed'] {
+	border-color: var(--warning-border);
+	background: var(--warning-bg);
+	color: var(--warning-fg);
+}
+
+/* Before reads as the past (muted), after as the proposal (strong). */
+.cr-diff__before {
+	color: var(--color-text-muted);
+}
+.cr-diff__after {
+	color: var(--color-text-strong);
+}
+.cr-diff__before,
+.cr-diff__after,
+.cr-diff__baseline-total,
+.cr-diff__proposed-total {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.cr-diff__row[data-kind='unchanged'] .cr-diff__after {
+	color: inherit;
+}
+.cr-diff__line-total {
+	font-weight: var(--weight-semibold);
+}
+/* A changed field: struck through on the before side, highlighted on the after side. */
+.cr-diff__field--changed {
+	padding: 0 0.25em;
+	border-radius: 3px;
+	font-weight: var(--weight-semibold);
+}
+.cr-diff__before .cr-diff__field--changed,
+del.cr-diff__field--changed {
+	background: var(--danger-bg);
+	color: var(--danger-fg);
+	text-decoration: line-through;
+	text-decoration-thickness: 1px;
+}
+.cr-diff__after .cr-diff__field--changed,
+ins.cr-diff__field--changed {
+	background: var(--warning-bg);
+	box-shadow: inset 0 0 0 1px var(--warning-border);
+	color: var(--warning-fg);
+	text-decoration: none;
+}
+.cr-diff__description {
+	min-width: 10rem;
+}
+.cr-diff__arrow {
+	color: var(--gray-400);
+}
+.cr-diff__none {
+	color: var(--gray-400);
+}
+
+.cr-diff__totals th,
+.cr-diff__totals td {
+	border-top: 2px solid var(--color-border-strong);
+	border-bottom: 0;
+	color: var(--color-text-strong);
+	font-weight: var(--weight-semibold);
+}
+.cr-diff__totals th {
+	text-align: right;
+}
+
+/* ---------- Decision panel and timeline sit side by side on wide screens ---------- */
+.cr-detail__columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-5);
+	align-items: start;
+}
+@media (min-width: 1240px) {
+	.cr-detail__columns {
+		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+	}
+}
+
+/* ---------- Timeline ---------- */
+.cr-timeline__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.cr-timeline__entry {
+	position: relative;
+	display: grid;
+	grid-template-columns: 1rem minmax(0, 1fr);
+	gap: var(--space-3);
+	padding-bottom: var(--space-4);
+}
+.cr-timeline__entry:last-child {
+	padding-bottom: 0;
+}
+/* The connector: a line from each dot down to the next. */
+.cr-timeline__entry:not(:last-child)::before {
+	content: '';
+	position: absolute;
+	top: 1.1rem;
+	bottom: -0.1rem;
+	left: calc(0.5rem - 1px);
+	width: 2px;
+	border-radius: 1px;
+	background: var(--color-border);
+}
+.cr-timeline__dot {
+	position: relative;
+	width: 1rem;
+	height: 1rem;
+	margin-top: 0.2rem;
+	border: 2px solid var(--gray-400);
+	border-radius: 50%;
+	background: var(--color-surface);
+}
+.cr-timeline__entry[data-action='APPROVE'] .cr-timeline__dot {
+	border-color: var(--success-solid);
+	background: var(--success-bg);
+}
+.cr-timeline__entry[data-action='REJECT'] .cr-timeline__dot {
+	border-color: var(--danger-solid);
+	background: var(--danger-bg);
+}
+.cr-timeline__entry[data-action='APPLY'] .cr-timeline__dot {
+	border-color: var(--status-applied-fg);
+	background: var(--status-applied-bg);
+}
+.cr-timeline__entry[data-action='SEND_FOR_APPROVAL'] .cr-timeline__dot,
+.cr-timeline__entry[data-action='SUBMIT'] .cr-timeline__dot {
+	border-color: var(--brand-500);
+}
+/* The newest entry gets a filled center: "this is where it stands". */
+.cr-timeline__entry:last-child .cr-timeline__dot::after {
+	content: '';
+	position: absolute;
+	inset: 2px;
+	border-radius: 50%;
+	background: currentColor;
+}
+.cr-timeline__entry:last-child .cr-timeline__dot {
+	color: var(--gray-500);
+}
+.cr-timeline__entry[data-action='APPROVE']:last-child .cr-timeline__dot {
+	color: var(--success-solid);
+}
+.cr-timeline__entry[data-action='REJECT']:last-child .cr-timeline__dot {
+	color: var(--danger-solid);
+}
+.cr-timeline__entry[data-action='APPLY']:last-child .cr-timeline__dot {
+	color: var(--status-applied-fg);
+}
+.cr-timeline__entry[data-action='SEND_FOR_APPROVAL']:last-child .cr-timeline__dot,
+.cr-timeline__entry[data-action='SUBMIT']:last-child .cr-timeline__dot {
+	color: var(--brand-500);
+}
+.cr-timeline__line {
+	color: var(--color-text-muted);
+	font-size: var(--text-md);
+}
+.cr-timeline__action {
+	color: var(--color-text-strong);
+	font-weight: var(--weight-semibold);
+}
+.cr-timeline__by {
+	color: var(--color-text);
+	font-weight: var(--weight-medium);
+}
+.cr-timeline__at {
+	display: block;
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
+}
+.cr-timeline__note {
+	display: block;
+	margin-top: var(--space-2);
+	padding: var(--space-2) var(--space-3);
+	border-left: 3px solid var(--color-border-strong);
+	border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+	background: var(--color-surface-sunken);
+	color: var(--color-text);
+	font-size: var(--text-md);
+	font-style: italic;
+}
+.cr-timeline__entry[data-action='REJECT'] .cr-timeline__note {
+	border-left-color: var(--danger-border);
+}
+
+/* ---------- Decision panel ---------- */
+.cr-actions {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	border-top: 3px solid var(--brand-600);
+}
+.cr-actions .cr-section__head {
+	margin-bottom: 0;
+}
+.cr-actions__approve-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+}
+.cr-actions__hint {
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
+}
+.cr-actions__divider {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
+	font-weight: var(--weight-semibold);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+.cr-actions__divider::before,
+.cr-actions__divider::after {
+	content: '';
+	flex: 1;
+	height: 1px;
+	background: var(--color-border);
+}
+.cr-actions__reject {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+.cr-actions__reject label {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	color: var(--color-text-strong);
+	font-size: var(--text-md);
+	font-weight: var(--weight-semibold);
+}
+.cr-actions__reason {
+	min-height: 5.5rem;
+	font-weight: var(--weight-regular);
+}
+.cr-actions__reason-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--space-1) var(--space-3);
+}
+.cr-actions__reason-count {
+	margin-left: auto;
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
+	font-variant-numeric: tabular-nums;
+}
+.cr-actions__reason-count--over {
+	color: var(--danger-fg);
+	font-weight: var(--weight-semibold);
+}
+.cr-actions__reason-error {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	color: var(--danger-fg);
+	font-size: var(--text-sm);
+	font-weight: var(--weight-medium);
+}
+.cr-actions__reason-error::before {
+	content: '!';
+	content: '!' / '';
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 1rem;
+	height: 1rem;
+	border-radius: 50%;
+	background: var(--danger-fg);
+	color: var(--gray-0);
+	font-size: 0.6875rem;
+	font-weight: var(--weight-bold);
+}
+.cr-actions__reject-btn {
+	align-self: flex-start;
+}
+
+@media (max-width: 480px) {
+	.cr-section,
+	.cr-detail__header,
+	.cr-detail__skeleton {
+		padding: var(--space-4);
+	}
+	.cr-diff__scroll {
+		margin: 0 calc(-1 * var(--space-4));
+		padding: 0 var(--space-4);
+	}
+	.cr-stat__arrow {
+		display: none; /* the stat labels (Before, After) already say it; the arrow text stays for screen readers */
+	}
+	.cr-actions__approve,
+	.cr-actions__reject-btn {
+		width: 100%;
+	}
+}

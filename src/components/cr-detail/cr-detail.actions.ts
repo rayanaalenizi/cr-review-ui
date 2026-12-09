@@ -104,7 +104,12 @@ export function rejectReasonError(errors: Record<string, unknown> | null): strin
 	return null;
 }
 
-/** Button label:the busy label while that action is in flight, otherwise the idle label. */
+/** True while kind is the action in flight (not the other one): its button shows a spinner and busy label. */
+export function isActionBusy(kind: ActionKind, state: ActionState): boolean {
+	return state.status === 'submitting' && state.kind === kind;
+}
+
+/** Button label: the busy label while that action is in flight, otherwise the idle label. */
 export function actionButtonLabel(kind: ActionKind, state: ActionState, idleLabel: string): string {
-	return state.status === 'submitting' && state.kind === kind ? BUSY_LABEL[kind] : idleLabel;
+	return isActionBusy(kind, state) ? BUSY_LABEL[kind] : idleLabel;
 }

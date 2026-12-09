@@ -5,7 +5,7 @@ import { CrApiService } from '../../api/cr-api.service';
 import { SessionService } from '../../session/session.service';
 import { CrDetail, ReqUser } from '../../models/cr.models';
 import { idle, loading, ViewState } from '../../common/view-state';
-import { formatMoney, formatSignedMoney } from '../../common/money.util';
+import { deltaSign, formatMoney, formatSignedMoney } from '../../common/money.util';
 import { notBlankValidator } from '../../common/validators';
 import { statusLabel } from '../../common/status';
 import { buildDetailView, CrDetailView, DiffRowView, TimelineItemView } from './cr-detail.view';
@@ -16,6 +16,7 @@ import {
 	ActionState,
 	actionSuccessMessage,
 	IDLE_ACTION,
+	isActionBusy,
 	NoticeTone,
 	RECONCILING_MESSAGE,
 	reconcileOutcome,
@@ -35,16 +36,6 @@ import {
 	standalone: true,
 	imports: [CommonModule, ReactiveFormsModule],
 	templateUrl: './cr-detail.component.html',
-	styles: [
-		'.cr-diff__field--changed { font-weight: 600; background: #ffe7a8; border-radius: 3px; padding: 0 0.2em; }',
-		'.cr-diff__totals th, .cr-diff__totals td { border-top: 2px solid #ccc; }',
-		'.cr-actions__success:empty, .cr-actions__checking:empty { margin: 0; }',
-		'.cr-actions__checking { color: #555; }',
-		'.cr-actions__success { color: #1a6b32; }',
-		'.cr-actions__error, .cr-actions__reason-error, .cr-actions__reason-count--over { color: #b3261e; }',
-		'.cr-actions__reason-count { margin: 0.25em 0; font-size: 0.875em; }',
-		'.cr-actions__unavailable { margin: 0.25em 0; color: #555; }',
-	],
 })
 export class CrDetailComponent implements OnInit, OnChanges {
 	@Input() id!: string;
@@ -68,6 +59,8 @@ export class CrDetailComponent implements OnInit, OnChanges {
 	@ViewChild('region', { static: true }) private region?: ElementRef<HTMLElement>;
 
 	readonly statusLabel = statusLabel;
+	/** 'up' | 'down' | 'zero' for the delta stat's tint (the sign is in its text too). */
+	readonly deltaSign = deltaSign;
 
 	/** Incremented by every load(); a response is applied only if no newer load started since. */
 	private loadSeq = 0;
@@ -224,6 +217,16 @@ export class CrDetailComponent implements OnInit, OnChanges {
 
 	get rejectLabel(): string {
 		return actionButtonLabel('reject', this.action, 'Reject');
+	}
+
+	/** Approve is in flight: its button shows a spinner. */
+	get approveBusy(): boolean {
+		return isActionBusy('approve', this.action);
+	}
+
+	/** Reject is in flight: its button shows a spinner. */
+	get rejectBusy(): boolean {
+		return isActionBusy('reject', this.action);
 	}
 
 	approve(): Promise<void> {

@@ -1,12 +1,15 @@
 import { CrDetail, LineItem, TimelineEntry } from '../../models/cr.models';
 import { round2 } from '../../common/money.util';
-import { computeDiff, DiffRow, LineItemField } from '../diff.util';
+import { computeDiff, DiffKind, DiffRow, LineItemField } from '../diff.util';
 
 /** A diff row plus what the template needs: line totals and a per-field "changed" flag. */
 export interface DiffRowView extends DiffRow {
 	baselineLineTotal: number | null;
 	proposedLineTotal: number | null;
 	changed: Record<LineItemField, boolean>;
+	/** Badge text and decorative icon for the kind of change, e.g. 'Changed' and a pencil. */
+	kindLabel: string;
+	kindIcon: string;
 }
 
 /** An audit entry plus a human-readable label for its action. */
@@ -24,6 +27,26 @@ export interface CrDetailView {
 	delta: number;
 	/** Audit entries oldest-first. */
 	timeline: TimelineItemView[];
+	/** One line about the diff, e.g. '1 changed, 1 unchanged'. */
+	diffSummary: string;
+}
+
+/** Badge text and icon per kind of change. The icon is decoration: the text always says it. */
+export const DIFF_KINDS: Record<DiffKind, { label: string; icon: string }> = {
+	added: { label: 'Added', icon: '+' },
+	removed: { label: 'Removed', icon: '\u2212' },
+	changed: { label: 'Changed', icon: '\u270E' },
+	unchanged: { label: 'Unchanged', icon: '=' },
+};
+
+const SUMMARY_ORDER: readonly DiffKind[] = ['added', 'removed', 'changed', 'unchanged'];
+
+/** '1 added, 2 changed' in a fixed order, skipping kinds with no rows; 'No line items' for an empty diff. */
+export function diffSummary(rows: readonly DiffRow[]): string {
+	const parts = SUMMARY_ORDER.map((kind) => ({ kind, count: rows.filter((row) => row.kind === kind).length }))
+		.filter((part) => part.count > 0)
+		.map((part) => `${part.count} ${part.kind}`);
+	return parts.length ? parts.join(', ') : 'No line items';
 }
 
 const ACTION_LABELS: Record<string, string> = {
@@ -77,6 +100,8 @@ function toRowView(row: DiffRow): DiffRowView {
 			unitPrice: fields.includes('unitPrice'),
 			description: fields.includes('description'),
 		},
+		kindLabel: DIFF_KINDS[row.kind].label,
+		kindIcon: DIFF_KINDS[row.kind].icon,
 	};
 }
 
@@ -90,9 +115,11 @@ function toRowView(row: DiffRow): DiffRowView {
 export function buildDetailView(cr: CrDetail): CrDetailView {
 	const baselineTotal = lineItemsTotal(cr.baselineLineItems);
 	const proposedTotal = lineItemsTotal(cr.proposedLineItems);
+	const diff = computeDiff(cr.baselineLineItems, cr.proposedLineItems).map(toRowView);
 	return {
 		cr,
-		diff: computeDiff(cr.baselineLineItems, cr.proposedLineItems).map(toRowView),
+		diff,
+		diffSummary: diffSummary(diff),
 		baselineTotal,
 		proposedTotal,
 		delta: round2(proposedTotal - baselineTotal),

@@ -5,6 +5,7 @@ import {
 	actionSuccessMessage,
 	actionUnavailableReason,
 	IDLE_ACTION,
+	isActionBusy,
 	reconcileOutcome,
 	rejectReasonError,
 } from './cr-detail.actions';
@@ -59,6 +60,14 @@ describe('action messages and labels', () => {
 		expect(actionButtonLabel('reject', submittingApprove, 'Reject')).toBe('Reject');
 		expect(actionButtonLabel('reject', { status: 'submitting', kind: 'reject' }, 'Reject')).toBe('Rejecting…');
 		expect(actionButtonLabel('approve', IDLE_ACTION, 'Approve')).toBe('Approve');
+	});
+
+	it('marks only the action in flight as busy (it gets the spinner)', () => {
+		const submittingReject = { status: 'submitting', kind: 'reject' } as const;
+		expect(isActionBusy('reject', submittingReject)).toBe(true);
+		expect(isActionBusy('approve', submittingReject)).toBe(false);
+		expect(isActionBusy('approve', { status: 'reconciling', kind: 'approve', message: 'x' })).toBe(false);
+		expect(isActionBusy('approve', IDLE_ACTION)).toBe(false);
 	});
 });
 

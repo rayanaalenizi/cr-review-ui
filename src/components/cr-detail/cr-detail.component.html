@@ -1,141 +1,233 @@
 <section #region class="cr-detail" tabindex="-1" aria-label="Change request details" [attr.aria-busy]="state.status === 'loading'">
-	<p *ngIf="state.status === 'loading'" class="cr-detail__loading" role="status">Loading change request…</p>
+	<ng-container *ngIf="state.status === 'loading'">
+		<p class="cr-detail__loading loading-caption" role="status">
+			<span class="spinner" aria-hidden="true"></span>
+			Loading change request…
+		</p>
+		<!-- Placeholder in the shape of the header and the diff, so the layout does not jump. -->
+		<div class="cr-detail__skeleton card" aria-hidden="true">
+			<span class="skeleton cr-detail__skeleton-eyebrow"></span>
+			<span class="skeleton cr-detail__skeleton-title"></span>
+			<div class="cr-detail__skeleton-stats">
+				<span class="skeleton cr-detail__skeleton-stat"></span>
+				<span class="skeleton cr-detail__skeleton-stat"></span>
+				<span class="skeleton cr-detail__skeleton-stat"></span>
+			</div>
+			<span class="skeleton cr-detail__skeleton-line"></span>
+			<span class="skeleton cr-detail__skeleton-line"></span>
+		</div>
+	</ng-container>
 
-	<div *ngIf="state.status === 'error'" class="cr-detail__error" role="alert">
-		<p>Couldn't load this change request: {{ state.error }}</p>
-		<button type="button" class="cr-detail__retry" (click)="retry()">Retry</button>
+	<div *ngIf="state.status === 'error'" class="cr-detail__error card empty-state empty-state--danger" role="alert">
+		<span class="empty-state__icon" aria-hidden="true">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+				<path d="M12 9v4" />
+				<path d="M12 17h.01" />
+				<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+			</svg>
+		</span>
+		<p class="empty-state__title">Couldn't load this change request</p>
+		<p class="empty-state__text">{{ state.error }}</p>
+		<p class="empty-state__text">Nothing was changed. Try again, or pick another request from the list.</p>
+		<button type="button" class="cr-detail__retry btn" (click)="retry()">Retry</button>
 	</div>
 
 	<ng-container *ngIf="state.status === 'loaded' && view as v">
-		<header class="cr-detail__header">
-			<h2>{{ v.cr.title }}</h2>
-			<span class="cr-status" [attr.data-status]="v.cr.status">{{ statusLabel(v.cr.status) }}</span>
+		<header class="cr-detail__header card">
+			<div class="cr-detail__title-row">
+				<div>
+					<p class="cr-detail__eyebrow">
+						<!-- Spaces live inside the spans: Angular drops whitespace-only text between elements. -->
+						<span class="mono">{{ v.cr.id }}</span
+						><span> · Agreement </span><span class="mono">{{ v.cr.agreementId }}</span>
+					</p>
+					<h2>{{ v.cr.title }}</h2>
+				</div>
+				<span class="cr-status" [attr.data-status]="v.cr.status">{{ statusLabel(v.cr.status) }}</span>
+			</div>
+			<!-- Stat blocks; their labels (Before, After, Change) come from data-label via CSS. -->
 			<p class="cr-detail__totals">
-				{{ fmt(v.baselineTotal) }} → {{ fmt(v.proposedTotal) }}
-				<strong class="cr-detail__delta">(Δ {{ fmtSigned(v.delta) }})</strong>
+				<span class="cr-stat" data-label="Before">{{ fmt(v.baselineTotal) }}</span>
+				<span class="cr-stat__arrow"> → </span>
+				<span class="cr-stat" data-label="After">{{ fmt(v.proposedTotal) }}</span>
+				<strong class="cr-detail__delta cr-stat cr-stat--delta" data-label="Change" [attr.data-sign]="deltaSign(v.delta)"
+					><span class="visually-hidden"> (</span>Δ {{ fmtSigned(v.delta) }}<span class="visually-hidden">)</span></strong
+				>
 			</p>
 		</header>
 
 		<!-- Diff / preview panel -->
-		<section class="cr-diff">
-			<h3>Proposed changes</h3>
-			<table class="cr-diff__table">
-				<thead>
-					<tr>
-						<th>SKU</th>
-						<th>Description</th>
-						<th>Change</th>
-						<th>Before</th>
-						<th>After</th>
-					</tr>
-				</thead>
-				<tbody>
-					<tr *ngFor="let row of v.diff; trackBy: trackBySku" class="cr-diff__row" [attr.data-kind]="row.kind">
-						<td>{{ row.sku }}</td>
-						<td class="cr-diff__description">
-							<ng-container *ngIf="row.changed.description; else sameDescription">
-								<del class="cr-diff__field--changed">{{ row.baseline?.description }}</del>
-								→
-								<ins class="cr-diff__field--changed">{{ row.proposed?.description }}</ins>
-							</ng-container>
-							<ng-template #sameDescription>{{ (row.proposed ?? row.baseline)?.description }}</ng-template>
-						</td>
-						<td class="cr-diff__kind">{{ row.kind }}</td>
-						<td class="cr-diff__before">
-							<ng-container *ngIf="row.baseline as b; else none">
-								<span class="cr-diff__qty" [class.cr-diff__field--changed]="row.changed.quantity">{{ b.quantity }}</span>
-								×
-								<span class="cr-diff__price" [class.cr-diff__field--changed]="row.changed.unitPrice">{{ fmt(b.unitPrice) }}</span>
-								=
-								<span class="cr-diff__line-total">{{ fmt(row.baselineLineTotal ?? 0) }}</span>
-							</ng-container>
-						</td>
-						<td class="cr-diff__after">
-							<ng-container *ngIf="row.proposed as p; else none">
-								<span class="cr-diff__qty" [class.cr-diff__field--changed]="row.changed.quantity">{{ p.quantity }}</span>
-								×
-								<span class="cr-diff__price" [class.cr-diff__field--changed]="row.changed.unitPrice">{{ fmt(p.unitPrice) }}</span>
-								=
-								<span class="cr-diff__line-total">{{ fmt(row.proposedLineTotal ?? 0) }}</span>
-								<!-- Screen readers do not announce bold or highlight, so say which field changed in words. -->
-								<ng-container *ngIf="row.baseline as b">
-									<span *ngIf="row.changed.quantity" class="cr-diff__sr-change visually-hidden">
-										Quantity changed from {{ b.quantity }} to {{ p.quantity }}.
-									</span>
-									<span *ngIf="row.changed.unitPrice" class="cr-diff__sr-change visually-hidden">
-										Unit price changed from {{ fmt(b.unitPrice) }} to {{ fmt(p.unitPrice) }}.
-									</span>
+		<section class="cr-diff cr-section card" aria-labelledby="cr-diff-heading">
+			<div class="cr-section__head">
+				<h3 id="cr-diff-heading">Proposed changes</h3>
+				<p class="cr-section__meta cr-diff__summary">{{ v.diffSummary }}</p>
+			</div>
+			<!-- On narrow screens the table scrolls sideways; the region is focusable so keyboards can scroll it. -->
+			<div class="cr-diff__scroll" role="region" aria-labelledby="cr-diff-heading" tabindex="0">
+				<table class="cr-diff__table">
+					<thead>
+						<tr>
+							<th>SKU</th>
+							<th>Description</th>
+							<th>Change</th>
+							<th class="cr-diff__head-before">Before</th>
+							<th class="cr-diff__head-after">After</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr *ngFor="let row of v.diff; trackBy: trackBySku" class="cr-diff__row" [attr.data-kind]="row.kind">
+							<td class="cr-diff__sku">{{ row.sku }}</td>
+							<td class="cr-diff__description">
+								<ng-container *ngIf="row.changed.description; else sameDescription">
+									<del class="cr-diff__field--changed">{{ row.baseline?.description }}</del>
+									<span class="cr-diff__arrow">→</span>
+									<ins class="cr-diff__field--changed">{{ row.proposed?.description }}</ins>
 								</ng-container>
-							</ng-container>
-						</td>
-					</tr>
-				</tbody>
-				<tfoot>
-					<tr class="cr-diff__totals">
-						<th scope="row" colspan="3">Total (Δ {{ fmtSigned(v.delta) }})</th>
-						<td class="cr-diff__baseline-total">{{ fmt(v.baselineTotal) }}</td>
-						<td class="cr-diff__proposed-total">{{ fmt(v.proposedTotal) }}</td>
-					</tr>
-				</tfoot>
-			</table>
-			<ng-template #none>—</ng-template>
-		</section>
-
-		<!-- Approval timeline, oldest first -->
-		<section class="cr-timeline">
-			<h3>Timeline</h3>
-			<ol class="cr-timeline__list">
-				<li *ngFor="let entry of v.timeline; trackBy: trackByIndex" class="cr-timeline__entry" [attr.data-action]="entry.action">
-					<span class="cr-timeline__action">{{ entry.label }}</span>
-					by
-					<span class="cr-timeline__by">{{ entry.byUserId }}</span>
-					on
-					<time class="cr-timeline__at" [attr.datetime]="entry.at">{{ entry.at | date: "d MMM y, HH:mm 'UTC'" : 'UTC' }}</time>
-					<span *ngIf="entry.note" class="cr-timeline__note">: {{ entry.note }}</span>
-				</li>
-			</ol>
-		</section>
-
-		<!-- Actions -->
-		<section class="cr-actions" aria-label="Decision" [attr.aria-busy]="submitting || checking">
-			<!-- Always rendered, so screen readers announce the message when it appears. -->
-			<p class="cr-actions__success" role="status" [attr.data-tone]="actionSuccessTone">{{ actionSuccess }}</p>
-			<p *ngIf="actionError" class="cr-actions__error" role="alert">{{ actionError }}</p>
-			<p class="cr-actions__checking" role="status">{{ checkingMessage }}</p>
-			<div *ngIf="unconfirmed" class="cr-actions__unconfirmed" role="alert">
-				<p>{{ unconfirmedMessage }}</p>
-				<button type="button" class="cr-actions__reload" (click)="retry()">Reload</button>
+								<ng-template #sameDescription>{{ (row.proposed ?? row.baseline)?.description }}</ng-template>
+							</td>
+							<td class="cr-diff__kind">
+								<span class="cr-kind" [attr.data-kind]="row.kind"
+									><span class="cr-kind__icon" aria-hidden="true"
+										><span>{{ row.kindIcon }}</span></span
+									>{{ row.kindLabel }}</span
+								>
+							</td>
+							<td class="cr-diff__before">
+								<ng-container *ngIf="row.baseline as b; else none">
+									<span class="cr-diff__qty" [class.cr-diff__field--changed]="row.changed.quantity">{{ b.quantity }}</span>
+									×
+									<span class="cr-diff__price" [class.cr-diff__field--changed]="row.changed.unitPrice">{{ fmt(b.unitPrice) }}</span>
+									=
+									<span class="cr-diff__line-total">{{ fmt(row.baselineLineTotal ?? 0) }}</span>
+								</ng-container>
+							</td>
+							<td class="cr-diff__after">
+								<ng-container *ngIf="row.proposed as p; else none">
+									<span class="cr-diff__qty" [class.cr-diff__field--changed]="row.changed.quantity">{{ p.quantity }}</span>
+									×
+									<span class="cr-diff__price" [class.cr-diff__field--changed]="row.changed.unitPrice">{{ fmt(p.unitPrice) }}</span>
+									=
+									<span class="cr-diff__line-total">{{ fmt(row.proposedLineTotal ?? 0) }}</span>
+									<!-- Screen readers do not announce bold or highlight, so say which field changed in words. -->
+									<ng-container *ngIf="row.baseline as b">
+										<span *ngIf="row.changed.quantity" class="cr-diff__sr-change visually-hidden">
+											Quantity changed from {{ b.quantity }} to {{ p.quantity }}.
+										</span>
+										<span *ngIf="row.changed.unitPrice" class="cr-diff__sr-change visually-hidden">
+											Unit price changed from {{ fmt(b.unitPrice) }} to {{ fmt(p.unitPrice) }}.
+										</span>
+									</ng-container>
+								</ng-container>
+							</td>
+						</tr>
+					</tbody>
+					<tfoot>
+						<tr class="cr-diff__totals">
+							<th scope="row" colspan="3">Total (Δ {{ fmtSigned(v.delta) }})</th>
+							<td class="cr-diff__baseline-total">{{ fmt(v.baselineTotal) }}</td>
+							<td class="cr-diff__proposed-total">{{ fmt(v.proposedTotal) }}</td>
+						</tr>
+					</tfoot>
+				</table>
 			</div>
+			<ng-template #none><span class="cr-diff__none">—</span></ng-template>
+		</section>
 
-			<button
-				type="button"
-				class="cr-actions__approve"
-				[disabled]="!canApprove || actionsLocked"
-				[attr.aria-describedby]="unavailableReason ? 'cr-actions-unavailable' : null"
-				(click)="approve()"
-			>
-				{{ approveLabel }}
-			</button>
-			<p *ngIf="unavailableReason as reason" id="cr-actions-unavailable" class="cr-actions__unavailable">{{ reason }}</p>
-
-			<div class="cr-actions__reject" *ngIf="canReject">
-				<label>
-					Reason for rejection
-					<textarea
-						class="cr-actions__reason"
-						[formControl]="rejectControl"
-						[attr.aria-invalid]="reasonError ? 'true' : null"
-						[attr.aria-describedby]="reasonDescribedBy"
-					></textarea>
-				</label>
-				<p id="cr-reject-reason-count" class="cr-actions__reason-count" [class.cr-actions__reason-count--over]="rejectControl.value.length > reasonMax">
-					{{ rejectControl.value.length }} / {{ reasonMax }} characters
+		<div class="cr-detail__columns">
+			<!-- Actions -->
+			<section class="cr-actions cr-section card" aria-label="Decision" [attr.aria-busy]="submitting || checking">
+				<div class="cr-section__head">
+					<h3>Decision</h3>
+				</div>
+				<!-- Always rendered, so screen readers announce the message when it appears; empty ones take no room. -->
+				<p class="cr-actions__success callout" [class.callout--empty]="!actionSuccess" role="status" [attr.data-tone]="actionSuccessTone">
+					{{ actionSuccess }}
 				</p>
-				<p *ngIf="reasonError" id="cr-reject-reason-error" class="cr-actions__reason-error" role="alert">{{ reasonError }}</p>
-				<button type="button" class="cr-actions__reject-btn" [disabled]="!canReject || actionsLocked || rejectControl.invalid" (click)="reject()">
-					{{ rejectLabel }}
-				</button>
-			</div>
-		</section>
+				<p *ngIf="actionError" class="cr-actions__error callout" data-tone="danger" role="alert">{{ actionError }}</p>
+				<p class="cr-actions__checking callout callout--busy" [class.callout--empty]="!checking" role="status">
+					<span *ngIf="checking" class="spinner" aria-hidden="true"></span>{{ checkingMessage }}
+				</p>
+				<div *ngIf="unconfirmed" class="cr-actions__unconfirmed callout" data-tone="warning" role="alert">
+					<div class="callout__body">
+						<p>{{ unconfirmedMessage }}</p>
+						<button type="button" class="cr-actions__reload btn btn--sm" (click)="retry()">Reload</button>
+					</div>
+				</div>
+
+				<div class="cr-actions__approve-row">
+					<button
+						type="button"
+						class="cr-actions__approve btn btn--primary"
+						[class.btn--busy]="approveBusy"
+						[disabled]="!canApprove || actionsLocked"
+						[attr.aria-describedby]="unavailableReason ? 'cr-actions-unavailable' : null"
+						(click)="approve()"
+					>
+						<span *ngIf="approveBusy" class="spinner" aria-hidden="true"></span>
+						{{ approveLabel }}
+					</button>
+					<span *ngIf="canApprove" class="cr-actions__hint">Accepts the change as proposed.</span>
+				</div>
+				<p *ngIf="unavailableReason as reason" id="cr-actions-unavailable" class="cr-actions__unavailable callout" data-tone="neutral">
+					{{ reason }}
+				</p>
+
+				<div class="cr-actions__reject" *ngIf="canReject">
+					<p class="cr-actions__divider" aria-hidden="true">or</p>
+					<label>
+						Reason for rejection
+						<textarea
+							class="cr-actions__reason"
+							[formControl]="rejectControl"
+							[attr.aria-invalid]="reasonError ? 'true' : null"
+							[attr.aria-describedby]="reasonDescribedBy"
+						></textarea>
+					</label>
+					<div class="cr-actions__reason-meta">
+						<p *ngIf="reasonError" id="cr-reject-reason-error" class="cr-actions__reason-error" role="alert">{{ reasonError }}</p>
+						<p
+							id="cr-reject-reason-count"
+							class="cr-actions__reason-count"
+							[class.cr-actions__reason-count--over]="rejectControl.value.length > reasonMax"
+						>
+							{{ rejectControl.value.length }} / {{ reasonMax }} characters
+						</p>
+					</div>
+					<button
+						type="button"
+						class="cr-actions__reject-btn btn btn--danger"
+						[class.btn--busy]="rejectBusy"
+						[disabled]="!canReject || actionsLocked || rejectControl.invalid"
+						(click)="reject()"
+					>
+						<span *ngIf="rejectBusy" class="spinner" aria-hidden="true"></span>
+						{{ rejectLabel }}
+					</button>
+				</div>
+			</section>
+
+			<!-- Approval timeline, oldest first -->
+			<section class="cr-timeline cr-section card" aria-labelledby="cr-timeline-heading">
+				<div class="cr-section__head">
+					<h3 id="cr-timeline-heading">Timeline</h3>
+					<p class="cr-section__meta">Oldest first</p>
+				</div>
+				<ol class="cr-timeline__list">
+					<li *ngFor="let entry of v.timeline; trackBy: trackByIndex" class="cr-timeline__entry" [attr.data-action]="entry.action">
+						<span class="cr-timeline__dot" aria-hidden="true"></span>
+						<div>
+							<p class="cr-timeline__line">
+								<span class="cr-timeline__action">{{ entry.label }}</span>
+								by
+								<span class="cr-timeline__by">{{ entry.byUserId }}</span>
+								<span class="visually-hidden"> on </span>
+								<time class="cr-timeline__at" [attr.datetime]="entry.at">{{ entry.at | date : "d MMM y, HH:mm 'UTC'" : 'UTC' }}</time>
+							</p>
+							<q *ngIf="entry.note" class="cr-timeline__note"><span class="visually-hidden">: </span>{{ entry.note }}</q>
+						</div>
+					</li>
+				</ol>
+			</section>
+		</div>
 	</ng-container>
 </section>

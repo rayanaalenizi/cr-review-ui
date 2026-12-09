@@ -241,6 +241,7 @@ describe('CrDetailComponent when the id changes', () => {
 		expect(detail().action).toEqual({ status: 'idle' });
 		expect(host.nativeElement.querySelector('.cr-actions__success')?.textContent?.trim()).toBe('');
 		expect(host.nativeElement.querySelector('.cr-actions__success')?.hasAttribute('data-tone')).toBe(false);
+		expect(host.nativeElement.querySelector('.cr-actions__success')?.classList).toContain('callout--empty'); // takes no room
 		expect(emitted).toEqual([]);
 	});
 });
@@ -275,6 +276,7 @@ describe('CrDetailComponent Approve and Reject', () => {
 		expect(text(el(fixture).querySelector('.cr-actions__success'))).toBe('Change request approved.');
 		expect(el(fixture).querySelector('.cr-actions__success')?.getAttribute('role')).toBe('status');
 		expect(el(fixture).querySelector('.cr-actions__success')?.getAttribute('data-tone')).toBe('success');
+		expect(el(fixture).querySelector('.cr-actions__success')?.classList).not.toContain('callout--empty');
 		expect(approveBtn(fixture).disabled).toBe(true);
 		expect(el(fixture).querySelector('.cr-actions__reject')).toBeNull();
 		expect(emitted.map((cr) => cr.status)).toEqual(['APPROVED']);
@@ -880,5 +882,57 @@ describe('CrDetailComponent switching CR during a re-read', () => {
 		expect(host.nativeElement.querySelector('.cr-actions__success')?.textContent?.trim()).toBe('');
 		expect(host.nativeElement.querySelector('.cr-actions__error')).toBeNull();
 		expect(emitted).toEqual([]);
+	});
+});
+
+describe('CrDetailComponent presentation', () => {
+	const el = (fixture: ComponentFixture<CrDetailComponent>): HTMLElement => fixture.nativeElement;
+	const text = (node: Element | null | undefined): string => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+	it('shows the CR id and agreement id above the title, and tints the delta by its direction', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		expect(text(el(fixture).querySelector('.cr-detail__eyebrow'))).toBe('CR-1 · Agreement AGR-1');
+		expect(el(fixture).querySelector('.cr-detail__delta')?.getAttribute('data-sign')).toBe('up');
+	});
+
+	it('reads each timeline entry as one sentence, even though the date sits on its own line', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const first = el(fixture).querySelector('.cr-timeline__entry');
+		expect(text(first)).toBe('Created by alice on 2 Mar 2026, 09:00 UTC');
+		expect(first?.querySelector('.cr-timeline__dot')?.getAttribute('aria-hidden')).toBe('true');
+	});
+
+	it('labels each diff row with its kind in words (the icon is hidden from screen readers) and summarises the diff', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const badges = Array.from(el(fixture).querySelectorAll('.cr-diff__kind .cr-kind'));
+		expect(badges.map((b) => b.getAttribute('data-kind'))).toEqual(['changed', 'unchanged']);
+		const label = (b: Element) =>
+			text(b)
+				.replace(text(b.querySelector('.cr-kind__icon')), '')
+				.trim();
+		expect(badges.map(label)).toEqual(['Changed', 'Unchanged']);
+		expect(badges.every((b) => b.querySelector('.cr-kind__icon')?.getAttribute('aria-hidden') === 'true')).toBe(true);
+		expect(text(el(fixture).querySelector('.cr-diff__summary'))).toBe('1 changed, 1 unchanged');
+	});
+
+	it('shows a spinner only on the button whose action is in flight', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const api = TestBed.inject(CrApiService);
+		const pending = deferred<CrDetail>();
+		jest.spyOn(api, 'approve').mockReturnValue(pending.promise);
+		const approveBtn = el(fixture).querySelector('.cr-actions__approve') as HTMLButtonElement;
+		expect(approveBtn.querySelector('.spinner')).toBeNull();
+
+		approveBtn.click();
+		fixture.detectChanges();
+
+		expect(approveBtn.querySelector('.spinner')).not.toBeNull();
+		expect(approveBtn.classList).toContain('btn--busy');
+		expect(el(fixture).querySelector('.cr-actions__reject-btn .spinner')).toBeNull();
+
+		pending.resolve({ ...details['CR-1'], status: 'APPROVED' });
+		await flush();
+		fixture.detectChanges();
+		expect(el(fixture).querySelector('.cr-actions__approve .spinner')).toBeNull();
 	});
 });
