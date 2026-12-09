@@ -88,9 +88,15 @@
 								</span>
 							</td>
 							<td class="cr-diff__kind">
+								<!-- Icon (decoration, drawn as SVG so it reads at 16px) plus the kind in words. -->
 								<span class="cr-kind" [attr.data-kind]="row.kind"
-									><span class="cr-kind__icon" aria-hidden="true"
-										><span>{{ row.kindIcon }}</span></span
+									><span class="cr-kind__icon" aria-hidden="true" [ngSwitch]="row.kind">
+										<svg viewBox="0 0 16 16" focusable="false">
+											<path *ngSwitchCase="'added'" d="M8 4v8M4 8h8" />
+											<path *ngSwitchCase="'removed'" d="M4 8h8" />
+											<path *ngSwitchCase="'changed'" d="M4 12l.6-2.6L10 4l2 2-5.4 5.4L4 12zM8.6 5.4l2 2" />
+											<path *ngSwitchDefault d="M4.5 6.5h7M4.5 9.5h7" />
+										</svg> </span
 									>{{ row.kindLabel }}</span
 								>
 							</td>

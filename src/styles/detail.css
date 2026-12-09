@@ -234,19 +234,26 @@
 	font-weight: var(--weight-semibold);
 	white-space: nowrap;
 }
+/* A filled circle in the badge's color with a white line icon (+, minus, pencil, =) drawn as SVG:
+   text glyphs such as the pencil character render differently per font and can look like a "no entry" sign. */
 .cr-kind__icon {
 	display: inline-flex;
+	flex: none;
 	align-items: center;
 	justify-content: center;
 	width: 1rem;
 	height: 1rem;
 	border-radius: 50%;
 	background: currentColor;
-	font-weight: var(--weight-bold);
-	line-height: 1;
 }
-.cr-kind__icon > span {
-	color: var(--gray-0);
+.cr-kind__icon svg {
+	width: 0.875rem;
+	height: 0.875rem;
+	fill: none;
+	stroke: var(--gray-0);
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
 }
 .cr-kind[data-kind='added'] {
 	border-color: var(--success-border);

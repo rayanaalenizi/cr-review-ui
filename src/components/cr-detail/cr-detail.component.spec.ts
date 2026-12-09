@@ -974,6 +974,16 @@ describe('CrDetailComponent presentation', () => {
 		expect(text(el(fixture).querySelector('.cr-diff__summary'))).toBe('1 changed, 1 unchanged');
 	});
 
+	it('draws each kind icon as an SVG, not a font glyph (the pencil character read like a "no entry" sign)', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const icons = Array.from(el(fixture).querySelectorAll('.cr-diff__kind .cr-kind__icon'));
+		expect(icons).toHaveLength(2);
+		for (const icon of icons) {
+			expect(icon.querySelectorAll('svg path')).toHaveLength(1);
+			expect(text(icon)).toBe('');
+		}
+	});
+
 	it('shows a spinner only on the button whose action is in flight', async () => {
 		const fixture = await render(users.approver, 'CR-1');
 		const api = TestBed.inject(CrApiService);
