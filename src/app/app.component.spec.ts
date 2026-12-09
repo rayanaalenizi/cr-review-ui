@@ -120,3 +120,66 @@ describe('AppComponent list refresh after an action', () => {
 		expect(listRow(fixture, 'CR-1')?.querySelector('.cr-status')?.textContent?.trim()).toBe('Approved');
 	});
 });
+
+describe('AppComponent demo controls', () => {
+	const el = (fixture: ComponentFixture<AppComponent>): HTMLElement => fixture.nativeElement;
+	const latencySelect = (fixture: ComponentFixture<AppComponent>): HTMLSelectElement =>
+		el(fixture).querySelector('.app-demo__latency') as HTMLSelectElement;
+	const failNextBox = (fixture: ComponentFixture<AppComponent>): HTMLInputElement =>
+		el(fixture).querySelector('.app-demo__fail-next') as HTMLInputElement;
+
+	it('is labelled as demo-only and lives in the header, not inside the reviewer components', async () => {
+		const fixture = await renderShell();
+		expect(el(fixture).querySelector('.app-header .app-demo legend')?.textContent).toContain('Demo only');
+		expect(el(fixture).querySelector('app-cr-list .app-demo, app-cr-detail .app-demo')).toBeNull();
+	});
+
+	it('offers None, 1.5 s and 3 s latency, starts at None, and sets the mock API latency', async () => {
+		const fixture = await renderShell();
+		const api = TestBed.inject(CrApiService);
+		const select = latencySelect(fixture);
+		expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual(['None', '1.5 s', '3 s']);
+		expect(select.value).toBe('0');
+
+		select.value = '3000';
+		select.dispatchEvent(new Event('change'));
+		fixture.detectChanges();
+		expect(api.latencyMs).toBe(3000);
+		expect(latencySelect(fixture).value).toBe('3000');
+
+		select.value = '0';
+		select.dispatchEvent(new Event('change'));
+		expect(api.latencyMs).toBe(0);
+	});
+
+	it('Fail next request makes the next call fail, then unticks itself once the API consumed it', async () => {
+		const fixture = await renderShell();
+		const api = TestBed.inject(CrApiService);
+		const box = failNextBox(fixture);
+		expect(box.checked).toBe(false);
+
+		box.checked = true;
+		box.dispatchEvent(new Event('change'));
+		fixture.detectChanges();
+		expect(api.failNext).toBe(true);
+		expect(failNextBox(fixture).checked).toBe(true);
+
+		(el(fixture).querySelectorAll('.cr-list__open')[1] as HTMLButtonElement).click(); // open CR-2: this load fails
+		await settle(fixture);
+
+		expect(el(fixture).querySelector('.cr-detail__error')?.textContent).toContain('Network error');
+		expect(api.failNext).toBe(false);
+		expect(failNextBox(fixture).checked).toBe(false);
+	});
+
+	it('unticking Fail next request before any call clears it', async () => {
+		const fixture = await renderShell();
+		const box = failNextBox(fixture);
+		box.checked = true;
+		box.dispatchEvent(new Event('change'));
+		box.checked = false;
+		box.dispatchEvent(new Event('change'));
+		fixture.detectChanges();
+		expect(TestBed.inject(CrApiService).failNext).toBe(false);
+	});
+});
