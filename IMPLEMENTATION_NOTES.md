@@ -84,21 +84,32 @@ Fail next request controls, so slow and failing calls can be shown without devto
 - **Deterministic:** I drive the mock's `failNext` and `latencyMs`, use deferred promises I resolve
   myself, and fake timers where time must pass. One exception: the shell tests for "switch CR while
   an action is in flight" use a 20 ms mock latency and short real waits; fast, but worth moving to fake timers.
-- Each bug fix comes with a test that fails without the fix. 168 tests pass in total.
+- Bug fixes come with tests that pin them. I checked the main ones by putting the bug back: diff
+  comparing only `unitPrice` (11 tests fail), permission checking status only (11 fail), and an action
+  result after switching CR not reaching the list, QA-006 (2 fail). 170 tests pass in total.
 - **Skipped:** no real screen reader (only the accessibility tree), the empty-org state is not reachable
   with the fixtures (covered only by a component test with a stubbed API), no end-to-end tests.
 
-## 5. Assumptions
+## 5. Assumptions and decisions
 
-- **D1:** a read-only user sees Approve disabled with a one-line reason; the reject form is hidden.
+Decisions D1-D8 (the ones section 6 refers to):
+
+- **D1 read-only user:** sees Approve disabled with a one-line reason; the reject form is hidden.
 - **D2 scopes:** `cr_a_o` = any CR in the user's org; `cr_a_u` = CRs the user created (from the CREATE
   audit entry); `cr_a_w` grants nothing, because the model has no workspace, so it fails closed.
-- **D3:** reject needs the same authority as approve (there is no separate reject policy).
-- **D5:** totals come from the line items (quantity x unit price, rounded to cents), not from the response.
+- **D3 reject:** needs the same authority as approve (there is no separate reject policy).
+- **D4 failed action:** show the error, keep the CR on screen, re-read it and show its real status
+  before allowing a retry (the mock may have applied the action before failing).
+- **D5 totals:** computed from the line items (quantity x unit price, rounded to cents), not from the response.
+- **D6 demo controls:** Latency and Fail next request live in the demo shell only; components and the
+  mock are unchanged.
+- **D7 formatting:** Prettier on the provided files as a separate formatting-only commit.
+- **D8 format script:** a `format:check` script in `package.json`, so the formatting check is one command.
+
+Other assumptions:
+
 - If an action finishes after the user switched to another CR, I update the list silently; I show no
   notice in the new CR's pane.
-- Demo controls (latency, fail next) live in the shell only; components and the mock are unchanged.
-- I ran Prettier on the provided files as a separate formatting-only commit.
 - The brief grades state, permissions, unhappy paths and tests, so I did behavior first and the design
   pass after it, in plain CSS with no UI kit, and never letting styling hide state.
 

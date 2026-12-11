@@ -104,14 +104,18 @@ export class CrDetailComponent implements OnInit, OnChanges, AfterViewChecked {
 	 * so the browser drops focus to <body>. Once the outcome is on screen, put focus back in the
 	 * Decision card. Only if focus is still lost or inside that card: if the user went elsewhere
 	 * during a slow call, leave them there.
+	 * "Lost" also covers the pane section itself (QA-011): a second click on the now-disabled button
+	 * (a double-click) moves focus to its nearest focusable ancestor, which is this section (tabindex -1).
 	 */
 	ngAfterViewChecked(): void {
 		const target = this.focusAfterAction;
 		if (!target) return;
 		this.focusAfterAction = null;
 		const card = this.decisionCard?.nativeElement;
-		const active = card?.ownerDocument.activeElement;
-		if (!card || (active && active !== card.ownerDocument.body && !card.contains(active))) return;
+		if (!card) return;
+		const active = card.ownerDocument.activeElement;
+		const lost = !active || active === card.ownerDocument.body || active === this.region?.nativeElement;
+		if (!lost && !card.contains(active)) return;
 		const targets: Record<FocusTarget, ElementRef<HTMLElement> | undefined> = {
 			notice: this.notice,
 			approve: this.approveBtn,
