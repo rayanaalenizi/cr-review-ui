@@ -1158,6 +1158,28 @@ describe('CrDetailComponent keyboard focus after a decision (QA-010)', () => {
 		expect(document.activeElement).toBe(el(fixture).querySelector('.cr-actions__reload'));
 	});
 
+	it('moves focus to the confirmation after a double-click left focus on the detail pane itself (QA-011)', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const pane = el(fixture).querySelector('section.cr-detail') as HTMLElement;
+
+		press(fixture, approveBtn(fixture));
+		pane.focus(); // where Chrome puts focus when the second click hits the disabled button
+		await settle(fixture);
+
+		expect(document.activeElement).toBe(notice(fixture));
+	});
+
+	it('leaves focus on another control in the pane if the user moved there while the call was in flight', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const diffScroll = el(fixture).querySelector('.cr-diff__scroll') as HTMLElement;
+
+		press(fixture, approveBtn(fixture));
+		diffScroll.focus();
+		await settle(fixture);
+
+		expect(document.activeElement).toBe(diffScroll);
+	});
+
 	it('leaves focus alone if the user moved it elsewhere while the call was in flight', async () => {
 		const fixture = await render(users.approver, 'CR-1');
 		const outside = document.createElement('button');
