@@ -195,7 +195,9 @@ describe('AppComponent list refresh after an action', () => {
 			jest.spyOn(api, 'getChangeRequest').mockImplementation((user, id) => {
 				if (id === 'CR-1' && !rereadFailed) {
 					rereadFailed = true;
-					return Promise.reject(new Error('Network error'));
+					// Fail from a timer, like the mock API does: an already-rejected promise is reported by
+					// zone.js as unhandled before the component's `await` attaches its handler (QA-012).
+					return new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Network error')), 0));
 				}
 				return realRead(user, id);
 			});
