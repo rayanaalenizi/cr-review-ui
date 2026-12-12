@@ -128,10 +128,38 @@ describe('CrListComponent keeps the selected row visible when its status leaves 
 		expect(row.querySelector('.cr-list__open')?.getAttribute('aria-describedby')).toBe(note?.id);
 	});
 
-	it('still says nothing matches the filter, above the kept row', async () => {
+	it('says nothing else matches in a one-line note under the kept row, not the full empty state (QA-021)', async () => {
 		const fixture = await approveWhileFiltered();
-		expect(el(fixture).querySelector('.cr-list__filtered-empty')?.textContent).toContain('“Pending approval”');
-		expect(el(fixture).querySelector('.cr-list__table')).not.toBeNull();
+		expect(el(fixture).querySelector('.cr-list__filtered-empty')).toBeNull();
+		const note = el(fixture).querySelector('.cr-list__kept-note') as HTMLElement;
+		expect(note.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+			"No other change requests are “Pending approval”. CR-1 stays listed while it's open. Clear filter",
+		);
+		// Below the table, and not a live region, so it does not talk over the detail's "Change request approved."
+		expect(el(fixture).querySelector('.cr-list__table + .cr-list__kept-note')).toBe(note);
+		expect(note.getAttribute('role')).toBeNull();
+		expect(note.getAttribute('aria-live')).toBeNull();
+	});
+
+	it('Clear filter in the note shows every row and moves focus to the status select', async () => {
+		const fixture = await approveWhileFiltered();
+		const clear = el(fixture).querySelector('.cr-list__kept-note button') as HTMLButtonElement;
+		expect(clear.type).toBe('button');
+		expect(clear.textContent?.trim()).toBe('Clear filter');
+		clear.focus();
+		clear.click();
+		fixture.detectChanges();
+		expect(renderedIds(fixture)).toEqual(['CR-1', 'CR-2', 'CR-3']);
+		expect(el(fixture).querySelector('.cr-list__kept-note')).toBeNull();
+		expect(document.activeElement).toBe(el(fixture).querySelector('.cr-list__filter'));
+	});
+
+	it('goes back to the full filtered-empty state once the kept row is gone', async () => {
+		const fixture = await approveWhileFiltered();
+		fixture.componentInstance.selectedId = null;
+		fixture.detectChanges();
+		expect(el(fixture).querySelector('.cr-list__kept-note')).toBeNull();
+		expect(el(fixture).querySelector('.cr-list__filtered-empty')?.getAttribute('role')).toBe('status');
 	});
 
 	it('shows no note on rows that match the filter', async () => {
@@ -216,8 +244,10 @@ describe('CrListComponent status filter', () => {
 		chooseStatus(fixture, 'REJECTED');
 		const message = el(fixture).querySelector('.cr-list__filtered-empty');
 		expect(message?.textContent).toContain('“Rejected”');
+		expect(message?.getAttribute('role')).toBe('status');
 		expect(el(fixture).querySelector('.cr-list__table')).toBeNull();
 		expect(el(fixture).querySelector('.cr-list__empty')).toBeNull(); // not the "org has no CRs" state
+		expect(el(fixture).querySelector('.cr-list__kept-note')).toBeNull(); // no kept row, so no compact note
 	});
 
 	it('Clear filter resets to ALL, shows every row again and resyncs the select', async () => {

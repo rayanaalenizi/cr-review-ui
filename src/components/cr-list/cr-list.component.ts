@@ -254,6 +254,15 @@ export class CrListComponent implements OnInit, AfterViewChecked {
 		return this.state.status === 'loaded' && !this.visibleRows.some((row) => matchesFilter(row, this.statusFilter));
 	}
 
+	/**
+	 * QA-021: nothing matches the filter, yet the kept selected row is still listed. Then a one-line
+	 * note under that row replaces the big filtered-empty state, which would read as "nothing here"
+	 * right above a row. Null otherwise (only one row is ever kept).
+	 */
+	get keptOnlyRow(): CrSummary | null {
+		return this.isFilteredEmpty ? this.visibleRows[0] ?? null : null;
+	}
+
 	/** The one place the view state changes, so the option counts can never disagree with the rows. */
 	private setState(next: ViewState<CrSummary[]>): void {
 		this.state = next;

@@ -118,7 +118,8 @@ describe('AppComponent list refresh after an action', () => {
 		const row = listRow(fixture, 'CR-1');
 		expect(row?.classList).toContain('cr-list__row--selected');
 		expect(row?.querySelector('.cr-list__off-filter')?.textContent?.trim()).toBe("Doesn't match the filter");
-		expect(el(fixture).querySelector('.cr-list__filtered-empty')?.textContent).toContain('Pending approval');
+		expect(el(fixture).querySelector('.cr-list__filtered-empty')).toBeNull(); // QA-021: a compact note instead
+		expect(el(fixture).querySelector('.cr-list__kept-note')?.textContent).toContain('No other change requests are “Pending approval”.');
 
 		chooseStatus(fixture, 'APPROVED');
 		expect(listRow(fixture, 'CR-1')?.querySelector('.cr-list__off-filter')).toBeNull();
