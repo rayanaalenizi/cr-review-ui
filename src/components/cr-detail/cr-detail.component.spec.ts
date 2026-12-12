@@ -474,7 +474,7 @@ describe('CrDetailComponent diff, totals and timeline', () => {
 		await flush();
 		fixture.detectChanges();
 
-		const skuB = diffRows(fixture)[1];
+		const skuB = diffRows(fixture).find((row) => text(row.querySelector('.cr-diff__sku')) === 'SKU-B') as HTMLElement;
 		expect(skuB.querySelector('.cr-diff__after .cr-diff__price')?.classList).toContain('cr-diff__field--changed');
 		expect(Array.from(skuB.querySelectorAll('.cr-diff__sr-change')).map(text)).toEqual([
 			'Unit price changed from USD 100.00 to USD 120.00.',
@@ -1262,5 +1262,107 @@ describe('CrDetailComponent keyboard focus after a decision (QA-010)', () => {
 		} finally {
 			outside.remove();
 		}
+	});
+});
+
+describe('CrDetailComponent diff order and collapsed unchanged lines', () => {
+	const el = (fixture: ComponentFixture<unknown>): HTMLElement => fixture.nativeElement;
+	const text = (node: Element | null | undefined): string => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+	const toggle = (fixture: ComponentFixture<unknown>) => el(fixture).querySelector('.cr-diff__toggle') as HTMLButtonElement | null;
+	const unchangedBody = (fixture: ComponentFixture<unknown>) => el(fixture).querySelector('#cr-diff-unchanged') as HTMLElement;
+	/** SKUs of the rows a user can see: rows inside a hidden tbody are not shown (nor in the accessibility tree). */
+	const shownSkus = (fixture: ComponentFixture<unknown>): string[] =>
+		Array.from(el(fixture).querySelectorAll('.cr-diff__row'))
+			.filter((row) => !row.closest('tbody')?.hidden)
+			.map((row) => text(row.querySelector('.cr-diff__sku')));
+
+	it('collapses the unchanged line of CR-1 behind a "Show 1 unchanged" toggle', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		expect(shownSkus(fixture)).toEqual(['SKU-A']);
+		expect(unchangedBody(fixture).hidden).toBe(true);
+		const button = toggle(fixture);
+		expect(text(button)).toBe('Show 1 unchanged');
+		expect(button?.type).toBe('button');
+		expect(button?.getAttribute('aria-expanded')).toBe('false');
+		expect(button?.getAttribute('aria-controls')).toBe(unchangedBody(fixture).id);
+		expect(text(el(fixture).querySelector('.cr-diff__summary'))).toBe('1 changed, 1 unchanged');
+	});
+
+	it('shows and hides the unchanged lines with the toggle', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		toggle(fixture)?.click();
+		fixture.detectChanges();
+		expect(shownSkus(fixture)).toEqual(['SKU-A', 'SKU-B']);
+		expect(text(toggle(fixture))).toBe('Hide unchanged');
+		expect(toggle(fixture)?.getAttribute('aria-expanded')).toBe('true');
+
+		toggle(fixture)?.click();
+		fixture.detectChanges();
+		expect(shownSkus(fixture)).toEqual(['SKU-A']);
+		expect(text(toggle(fixture))).toBe('Show 1 unchanged');
+	});
+
+	it('shows every row and no toggle when nothing changed (CR-3)', async () => {
+		const fixture = await render(users.approver, 'CR-3');
+		expect(shownSkus(fixture)).toEqual(['SKU-C']);
+		expect(toggle(fixture)).toBeNull();
+	});
+
+	it('shows no toggle when every line changed (CR-2)', async () => {
+		const fixture = await render(users.approver, 'CR-2');
+		expect(shownSkus(fixture)).toEqual(['SKU-B']);
+		expect(toggle(fixture)).toBeNull();
+	});
+
+	it('lists changed, added and removed lines before unchanged ones, keeping their own order', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrDetailComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		const item = (sku: string, quantity = 1) => ({ sku, description: sku, quantity, unitPrice: 10 });
+		const cr: CrDetail = {
+			...details['CR-1'],
+			baselineLineItems: [item('U1'), item('C1'), item('U2'), item('R1')],
+			proposedLineItems: [item('U1'), item('C1', 2), item('U2'), item('A1')],
+		};
+		jest.spyOn(TestBed.inject(CrApiService), 'getChangeRequest').mockResolvedValue(cr);
+		const fixture = TestBed.createComponent(CrDetailComponent);
+		fixture.componentInstance.id = 'CR-1';
+		fixture.detectChanges();
+		await flush();
+		fixture.detectChanges();
+
+		expect(shownSkus(fixture)).toEqual(['C1', 'R1', 'A1']);
+		expect(text(toggle(fixture))).toBe('Show 2 unchanged');
+		toggle(fixture)?.click();
+		fixture.detectChanges();
+		expect(shownSkus(fixture)).toEqual(['C1', 'R1', 'A1', 'U1', 'U2']);
+	});
+
+	it('collapses the unchanged lines again when another CR is opened', async () => {
+		TestBed.configureTestingModule({
+			imports: [HostComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		const host = TestBed.createComponent(HostComponent);
+		host.detectChanges();
+		await flush();
+		host.detectChanges();
+		toggle(host)?.click();
+		host.detectChanges();
+		expect(shownSkus(host)).toEqual(['SKU-A', 'SKU-B']);
+
+		host.componentInstance.id = 'CR-3';
+		host.detectChanges();
+		await flush();
+		host.detectChanges();
+		host.componentInstance.id = 'CR-1';
+		host.detectChanges();
+		await flush();
+		host.detectChanges();
+		expect(shownSkus(host)).toEqual(['SKU-A']);
+		expect(toggle(host)?.getAttribute('aria-expanded')).toBe('false');
 	});
 });

@@ -77,8 +77,22 @@
 							<th class="cr-diff__head-delta">Difference</th>
 						</tr>
 					</thead>
+					<!-- Changed, added and removed lines first: what the reviewer decides on. -->
 					<tbody>
-						<tr *ngFor="let row of v.diff; trackBy: trackBySku" class="cr-diff__row" [attr.data-kind]="row.kind">
+						<ng-container *ngFor="let row of v.changedRows; trackBy: trackBySku">
+							<ng-container *ngTemplateOutlet="diffRow; context: { $implicit: row }"></ng-container>
+						</ng-container>
+					</tbody>
+					<!-- Unchanged lines are context: collapsed behind the toggle below the table while there are changes
+					     (hidden, so they leave the accessibility tree too). Without changes (CR-3) they are all there is. -->
+					<tbody id="cr-diff-unchanged" class="cr-diff__unchanged" [hidden]="unchangedHidden">
+						<ng-container *ngFor="let row of v.unchangedRows; trackBy: trackBySku">
+							<ng-container *ngTemplateOutlet="diffRow; context: { $implicit: row }"></ng-container>
+						</ng-container>
+					</tbody>
+					<!-- One diff row, used by both groups above. -->
+					<ng-template #diffRow let-row>
+						<tr class="cr-diff__row" [attr.data-kind]="row.kind">
 							<!-- SKU above its description in one cell, so the table fits the detail pane without scrolling. -->
 							<td class="cr-diff__item">
 								<span class="cr-diff__sku">{{ row.sku }}</span>
@@ -141,7 +155,7 @@
 								{{ fmtSigned(row.lineDelta) }}
 							</td>
 						</tr>
-					</tbody>
+					</ng-template>
 					<tfoot>
 						<tr class="cr-diff__totals">
 							<th scope="row" colspan="2">Total</th>
@@ -154,6 +168,19 @@
 					</tfoot>
 				</table>
 			</div>
+			<button
+				*ngIf="v.collapsibleUnchanged"
+				type="button"
+				class="cr-diff__toggle btn btn--sm"
+				aria-controls="cr-diff-unchanged"
+				[attr.aria-expanded]="showUnchanged"
+				(click)="toggleUnchanged()"
+			>
+				<svg class="cr-diff__toggle-icon" aria-hidden="true" focusable="false" viewBox="0 0 16 16">
+					<path d="M4 6l4 4 4-4" />
+				</svg>
+				{{ unchangedToggleLabel }}
+			</button>
 			<ng-template #none><span class="cr-diff__none">—</span></ng-template>
 		</section>
 

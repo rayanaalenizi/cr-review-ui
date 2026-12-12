@@ -19,7 +19,7 @@ import { idle, loading, ViewState } from '../../common/view-state';
 import { deltaSign, formatMoney, formatSignedMoney } from '../../common/money.util';
 import { notBlankValidator } from '../../common/validators';
 import { statusLabel } from '../../common/status';
-import { buildDetailView, CrDetailView, DiffRowView, TimelineItemView } from './cr-detail.view';
+import { buildDetailView, CrDetailView, DiffRowView, TimelineItemView, unchangedToggleLabel } from './cr-detail.view';
 import {
 	actionButtonLabel,
 	actionErrorMessage,
@@ -73,6 +73,8 @@ export class CrDetailComponent implements OnInit, OnChanges, AfterViewChecked {
 		validators: [Validators.required, notBlankValidator, Validators.maxLength(REJECT_REASON_MAX)],
 	});
 	readonly reasonMax = REJECT_REASON_MAX;
+	/** The unchanged diff lines are expanded. Collapsed by default, and again whenever another CR is opened. */
+	showUnchanged = false;
 
 	/** The pane itself (always rendered): the focus target after Retry, while the Retry button disappears. */
 	@ViewChild('region', { static: true }) private region?: ElementRef<HTMLElement>;
@@ -139,6 +141,7 @@ export class CrDetailComponent implements OnInit, OnChanges, AfterViewChecked {
 		const idChange = changes['id'];
 		if (!idChange || idChange.firstChange) return;
 		this.rejectControl.reset();
+		this.showUnchanged = false;
 		void this.load();
 	}
 
@@ -182,6 +185,19 @@ export class CrDetailComponent implements OnInit, OnChanges, AfterViewChecked {
 	/** Diff rows for the preview panel. The same array on every call until the next load. */
 	get diff(): DiffRowView[] {
 		return this.state.data?.diff ?? [];
+	}
+
+	/** The unchanged rows are hidden: there are changes to show first, and the user has not expanded them. */
+	get unchangedHidden(): boolean {
+		return !!this.view?.collapsibleUnchanged && !this.showUnchanged;
+	}
+
+	get unchangedToggleLabel(): string {
+		return unchangedToggleLabel(this.view?.unchangedRows.length ?? 0, this.showUnchanged);
+	}
+
+	toggleUnchanged(): void {
+		this.showUnchanged = !this.showUnchanged;
 	}
 
 	/** Approval timeline, oldest-first. The same array on every call until the next load. */

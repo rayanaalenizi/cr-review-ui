@@ -350,6 +350,28 @@ ins.cr-diff__field--changed {
 	}
 }
 
+/* Collapsed unchanged lines. Explicit, because the stacked phone layout gives tbody display: block. */
+.cr-diff__table tbody[hidden] {
+	display: none;
+}
+/* Show / Hide unchanged: under the table, the chevron points down when collapsed and up when expanded. */
+.cr-diff__toggle {
+	margin-top: var(--space-3);
+	gap: var(--space-1);
+}
+.cr-diff__toggle-icon {
+	width: 1rem;
+	height: 1rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.cr-diff__toggle[aria-expanded='true'] .cr-diff__toggle-icon {
+	transform: rotate(180deg);
+}
+
 /* Item cell: SKU on top, description below. */
 .cr-diff__sku,
 .cr-diff__description {

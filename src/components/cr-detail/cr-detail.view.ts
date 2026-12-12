@@ -21,7 +21,14 @@ export interface TimelineItemView extends TimelineEntry {
 /** Everything the detail page displays, derived once per load from the API response. */
 export interface CrDetailView {
 	cr: CrDetail;
+	/** Every diff row: changed, added and removed lines first, then unchanged ones (see orderDiffRows). */
 	diff: DiffRowView[];
+	/** The changed, added and removed rows, in diff order: always shown. */
+	changedRows: DiffRowView[];
+	/** The unchanged rows: collapsed behind a toggle when there are changes too (see collapsibleUnchanged). */
+	unchangedRows: DiffRowView[];
+	/** There is something to collapse: at least one unchanged row and at least one change. */
+	collapsibleUnchanged: boolean;
 	baselineTotal: number;
 	proposedTotal: number;
 	/** proposedTotal - baselineTotal, rounded to cents. */
@@ -90,6 +97,28 @@ export function sortTimeline(audit: readonly TimelineEntry[]): TimelineEntry[] {
 	});
 }
 
+/**
+ * Diff rows split into what changed (added, removed, changed) and what did not, each in its original
+ * order. Pure: a reviewer reads the changes first; the unchanged lines are context.
+ */
+export function splitDiffRows<T extends Pick<DiffRow, 'kind'>>(rows: readonly T[]): { changed: T[]; unchanged: T[] } {
+	return {
+		changed: rows.filter((row) => row.kind !== 'unchanged'),
+		unchanged: rows.filter((row) => row.kind === 'unchanged'),
+	};
+}
+
+/** Changed, added and removed rows first (stable: their order among themselves is kept), then unchanged ones. Pure. */
+export function orderDiffRows<T extends Pick<DiffRow, 'kind'>>(rows: readonly T[]): T[] {
+	const { changed, unchanged } = splitDiffRows(rows);
+	return [...changed, ...unchanged];
+}
+
+/** Text of the button that shows or hides the unchanged lines: 'Show 2 unchanged' or 'Hide unchanged'. Pure. */
+export function unchangedToggleLabel(count: number, shown: boolean): string {
+	return shown ? 'Hide unchanged' : `Show ${count} unchanged`;
+}
+
 /** A line's quantity x unit price, rounded to cents. */
 function lineTotal(item: LineItem): number {
 	return round2(item.quantity * item.unitPrice);
@@ -131,10 +160,14 @@ function toRowView(row: DiffRow): DiffRowView {
 export function buildDetailView(cr: CrDetail): CrDetailView {
 	const baselineTotal = lineItemsTotal(cr.baselineLineItems);
 	const proposedTotal = lineItemsTotal(cr.proposedLineItems);
-	const diff = computeDiff(cr.baselineLineItems, cr.proposedLineItems).map(toRowView);
+	const { changed, unchanged } = splitDiffRows(computeDiff(cr.baselineLineItems, cr.proposedLineItems).map(toRowView));
+	const diff = [...changed, ...unchanged];
 	return {
 		cr,
 		diff,
+		changedRows: changed,
+		unchangedRows: unchanged,
+		collapsibleUnchanged: changed.length > 0 && unchanged.length > 0,
 		diffSummary: diffSummary(diff),
 		baselineTotal,
 		proposedTotal,

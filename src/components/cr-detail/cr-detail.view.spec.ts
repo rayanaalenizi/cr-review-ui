@@ -1,4 +1,14 @@
-import { actionLabel, buildDetailView, diffSummary, lineDelta, lineItemsTotal, sortTimeline } from './cr-detail.view';
+import {
+	actionLabel,
+	buildDetailView,
+	diffSummary,
+	lineDelta,
+	lineItemsTotal,
+	orderDiffRows,
+	sortTimeline,
+	splitDiffRows,
+	unchangedToggleLabel,
+} from './cr-detail.view';
 import { details } from '../../api/fixtures';
 import { CrDetail, TimelineEntry } from '../../models/cr.models';
 
@@ -145,5 +155,53 @@ describe('lineDelta', () => {
 			['SKU-B', -3000],
 			['SKU-N', 99.99],
 		]);
+	});
+});
+
+describe('orderDiffRows and splitDiffRows', () => {
+	const rows = [
+		{ sku: 'U1', kind: 'unchanged' as const },
+		{ sku: 'C1', kind: 'changed' as const },
+		{ sku: 'U2', kind: 'unchanged' as const },
+		{ sku: 'R1', kind: 'removed' as const },
+		{ sku: 'A1', kind: 'added' as const },
+	];
+
+	it('puts changed, removed and added rows first, then unchanged, each group in its original order', () => {
+		expect(orderDiffRows(rows).map((r) => r.sku)).toEqual(['C1', 'R1', 'A1', 'U1', 'U2']);
+	});
+
+	it('splits rows into the changed group and the unchanged group without mutating the input', () => {
+		const input = [...rows];
+		const { changed, unchanged } = splitDiffRows(input);
+		expect(changed.map((r) => r.sku)).toEqual(['C1', 'R1', 'A1']);
+		expect(unchanged.map((r) => r.sku)).toEqual(['U1', 'U2']);
+		expect(input).toEqual(rows);
+	});
+
+	it('handles an empty diff', () => {
+		expect(orderDiffRows([])).toEqual([]);
+	});
+});
+
+describe('buildDetailView collapsible unchanged lines', () => {
+	it('is collapsible when there are both changes and unchanged lines (CR-1)', () => {
+		const view = buildDetailView(copy(details['CR-1']));
+		expect(view.collapsibleUnchanged).toBe(true);
+		expect(view.changedRows.map((r) => r.sku)).toEqual(['SKU-A']);
+		expect(view.unchangedRows.map((r) => r.sku)).toEqual(['SKU-B']);
+		expect(view.diff.map((r) => r.sku)).toEqual(['SKU-A', 'SKU-B']);
+	});
+
+	it('is not collapsible without changes (CR-3) or without unchanged lines (CR-2)', () => {
+		expect(buildDetailView(copy(details['CR-3'])).collapsibleUnchanged).toBe(false);
+		expect(buildDetailView(copy(details['CR-2'])).collapsibleUnchanged).toBe(false);
+	});
+});
+
+describe('unchangedToggleLabel', () => {
+	it('names the count while collapsed, and offers to hide once shown', () => {
+		expect(unchangedToggleLabel(3, false)).toBe('Show 3 unchanged');
+		expect(unchangedToggleLabel(3, true)).toBe('Hide unchanged');
 	});
 });
