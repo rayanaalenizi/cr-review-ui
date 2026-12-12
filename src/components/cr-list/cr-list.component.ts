@@ -55,6 +55,39 @@ export function filterLabel(filter: StatusFilter): string {
 	return filter === 'ALL' ? 'All' : statusLabel(filter);
 }
 
+/** How many rows each filter option would show: 'ALL' is every row, each status its own rows. */
+export type FilterCounts = Record<StatusFilter, number>;
+
+/**
+ * Count rows per status (and in total), for the filter options. Every option gets a number, 0 included;
+ * statuses that are not options are not counted. Pure.
+ */
+export function countByFilter(rows: readonly CrSummary[], filters: readonly StatusFilter[]): FilterCounts {
+	const counts = Object.fromEntries(filters.map((filter) => [filter, 0])) as FilterCounts;
+	counts.ALL = rows.length;
+	rows.forEach((row) => {
+		if (row.status in counts) counts[row.status] += 1;
+	});
+	return counts;
+}
+
+/** One option of the status select: the raw value, and its text, e.g. 'Pending approval (1)'. */
+export interface FilterOption {
+	value: StatusFilter;
+	label: string;
+}
+
+/**
+ * The status select's options. With counts (rows are loaded) each label ends in its count, e.g.
+ * 'All (3)'; without (loading, error) just the label, so no option claims a misleading "(0)". Pure.
+ */
+export function filterOptions(filters: readonly StatusFilter[], counts: FilterCounts | null): FilterOption[] {
+	return filters.map((value) => ({
+		value,
+		label: counts ? `${filterLabel(value)} (${counts[value]})` : filterLabel(value),
+	}));
+}
+
 /**
  * Change Request LIST page. Loads the caller's CRs and renders loading / loaded / empty / error
  * states, plus a status filter. The load + state handling are provided as the pattern; the status
@@ -77,6 +110,8 @@ export class CrListComponent implements OnInit {
 	/** The pill label ('Pending approval') split after its first word, so a very narrow card can show just "Pending". */
 	readonly statusParts = statusLabelParts;
 	readonly filterLabel = filterLabel;
+	/** The status select's options with their counts, e.g. 'All (3)'. Rebuilt only when the rows change (setState). */
+	options: FilterOption[] = filterOptions(this.statuses, null);
 	/** 'up' | 'down' | 'zero' for a row's delta: drives its tint (the sign is in the text too). */
 	readonly deltaSign = deltaSign;
 	/** How many placeholder rows the loading skeleton shows. */
@@ -107,13 +142,13 @@ export class CrListComponent implements OnInit {
 
 	async load(): Promise<void> {
 		this.keepSelectedIfVisible();
-		this.state = loading();
+		this.setState(loading());
 		try {
 			let rows = await this.api.listChangeRequests(this.session.user);
 			this.updates.forEach((update) => (rows = mergeUpdate(rows, update)));
-			this.state = { status: rows.length ? 'loaded' : 'empty', data: rows };
+			this.setState({ status: rows.length ? 'loaded' : 'empty', data: rows });
 		} catch (err) {
-			this.state = { status: 'error', data: null, error: (err as Error).message };
+			this.setState({ status: 'error', data: null, error: (err as Error).message });
 		}
 	}
 
@@ -132,7 +167,7 @@ export class CrListComponent implements OnInit {
 		this.updates.set(update.id, update);
 		if (this.state.status === 'loaded') {
 			this.keepSelectedIfVisible();
-			this.state = { status: 'loaded', data: mergeUpdate(this.state.data ?? [], update) };
+			this.setState({ status: 'loaded', data: mergeUpdate(this.state.data ?? [], update) });
 		}
 	}
 
@@ -171,6 +206,13 @@ export class CrListComponent implements OnInit {
 		return this.state.status === 'loaded' && !this.visibleRows.some((row) => matchesFilter(row, this.statusFilter));
 	}
 
+	/** The one place the view state changes, so the option counts can never disagree with the rows. */
+	private setState(next: ViewState<CrSummary[]>): void {
+		this.state = next;
+		const rows = next.status === 'loaded' || next.status === 'empty' ? next.data ?? [] : null;
+		this.options = filterOptions(this.statuses, rows ? countByFilter(rows, this.statuses) : null);
+	}
+
 	/**
 	 * Before rows change (an update or a reload): if the selected row is on screen now, remember to
 	 * keep it there even if its new status no longer matches the filter. A selected row that the
@@ -185,6 +227,10 @@ export class CrListComponent implements OnInit {
 	/** Signed, currency-formatted delta for a row, e.g. +USD 500.00. */
 	deltaText(row: CrSummary): string {
 		return formatSignedMoney(row.delta, row.currency);
+	}
+
+	trackByValue(_index: number, option: FilterOption): StatusFilter {
+		return option.value;
 	}
 
 	trackById(_index: number, row: CrSummary): string {

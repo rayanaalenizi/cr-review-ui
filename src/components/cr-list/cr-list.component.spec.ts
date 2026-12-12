@@ -1,5 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { CrListComponent, filterByStatus, filterKeeping, matchesFilter, mergeUpdate } from './cr-list.component';
+import {
+	countByFilter,
+	CrListComponent,
+	filterByStatus,
+	filterKeeping,
+	filterOptions,
+	matchesFilter,
+	mergeUpdate,
+	StatusFilter,
+} from './cr-list.component';
 import { SessionService } from '../../session/session.service';
 import { CrApiService } from '../../api/cr-api.service';
 import { details, summaries, users } from '../../api/fixtures';
@@ -351,8 +360,8 @@ describe('CrListComponent row presentation and selection', () => {
 		const fixture = await render(users.approver);
 		const options = Array.from(fixture.nativeElement.querySelectorAll('.cr-list__filter option') as NodeListOf<HTMLOptionElement>);
 		const pending = options.find((o) => o.value === 'PENDING_APPROVAL');
-		expect(pending?.textContent?.trim()).toBe('Pending approval');
-		expect(options[0].textContent?.trim()).toBe('All');
+		expect(pending?.textContent?.trim()).toBe('Pending approval (1)');
+		expect(options[0].textContent?.trim()).toBe('All (3)');
 	});
 
 	it('formats each delta with currency and sign', async () => {
@@ -480,5 +489,86 @@ describe('CrListComponent applyUpdate', () => {
 		fixture.detectChanges();
 
 		expect(rowStatus(fixture, 'CR-1')).toBe('Approved'); // not the stale Pending approval from the load
+	});
+});
+
+describe('countByFilter and filterOptions', () => {
+	const filters: StatusFilter[] = ['ALL', 'PENDING_APPROVAL', 'APPLIED', 'REJECTED'];
+	const rows = summaries.filter((s) => s.orgCode === 'org-alpha');
+
+	it('counts every row for ALL and each status separately, with 0 for statuses that have none', () => {
+		expect(countByFilter(rows, filters)).toEqual({ ALL: 3, PENDING_APPROVAL: 1, APPLIED: 1, REJECTED: 0 });
+	});
+
+	it('appends the count to each label when there are counts', () => {
+		expect(filterOptions(filters, countByFilter(rows, filters)).map((o) => o.label)).toEqual([
+			'All (3)',
+			'Pending approval (1)',
+			'Applied (1)',
+			'Rejected (0)',
+		]);
+	});
+
+	it('shows plain labels without counts, and keeps the raw value', () => {
+		expect(filterOptions(filters, null)).toEqual([
+			{ value: 'ALL', label: 'All' },
+			{ value: 'PENDING_APPROVAL', label: 'Pending approval' },
+			{ value: 'APPLIED', label: 'Applied' },
+			{ value: 'REJECTED', label: 'Rejected' },
+		]);
+	});
+});
+
+describe('CrListComponent filter counts', () => {
+	const optionText = (fixture: ComponentFixture<CrListComponent>, value: string): string | undefined =>
+		Array.from(fixture.nativeElement.querySelectorAll('.cr-list__filter option') as NodeListOf<HTMLOptionElement>)
+			.find((o) => o.value === value)
+			?.textContent?.trim();
+
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	it('shows how many rows each status has, counted from the loaded rows', async () => {
+		const fixture = await render(users.approver);
+		expect(optionText(fixture, 'ALL')).toBe('All (3)');
+		expect(optionText(fixture, 'DRAFT')).toBe('Draft (1)');
+		expect(optionText(fixture, 'APPROVED')).toBe('Approved (0)');
+	});
+
+	it('updates the counts when a row changes status', async () => {
+		const fixture = await render(users.approver);
+		fixture.componentInstance.applyUpdate({ ...details['CR-1'], status: 'APPROVED', updatedAt: '2026-04-01T00:00:00.000Z' });
+		fixture.detectChanges();
+		expect(optionText(fixture, 'PENDING_APPROVAL')).toBe('Pending approval (0)');
+		expect(optionText(fixture, 'APPROVED')).toBe('Approved (1)');
+		expect(optionText(fixture, 'ALL')).toBe('All (3)');
+	});
+
+	it('shows no counts while the list is loading, instead of a misleading (0)', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrListComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		TestBed.inject(CrApiService).latencyMs = 1000;
+		jest.useFakeTimers();
+		const fixture = TestBed.createComponent(CrListComponent);
+		fixture.detectChanges();
+		expect(optionText(fixture, 'ALL')).toBe('All');
+		await jest.advanceTimersByTimeAsync(1000);
+		fixture.detectChanges();
+		expect(optionText(fixture, 'ALL')).toBe('All (3)');
+	});
+
+	it('keeps the chosen option selected when the counts change', async () => {
+		const fixture = await render(users.approver);
+		const select = fixture.nativeElement.querySelector('.cr-list__filter') as HTMLSelectElement;
+		select.value = 'PENDING_APPROVAL';
+		select.dispatchEvent(new Event('change'));
+		fixture.detectChanges();
+		fixture.componentInstance.applyUpdate({ ...details['CR-1'], status: 'APPROVED', updatedAt: '2026-04-01T00:00:00.000Z' });
+		fixture.detectChanges();
+		expect(select.value).toBe('PENDING_APPROVAL');
 	});
 });

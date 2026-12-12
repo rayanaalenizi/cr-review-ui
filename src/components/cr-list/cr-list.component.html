@@ -4,7 +4,7 @@
 		<label class="cr-list__filter-field">
 			<span class="cr-list__filter-label">Status</span>
 			<select #statusSelect class="cr-list__filter" (change)="onFilterChange($any($event.target).value)">
-				<option *ngFor="let s of statuses" [value]="s" [selected]="s === statusFilter">{{ filterLabel(s) }}</option>
+				<option *ngFor="let o of options; trackBy: trackByValue" [value]="o.value" [selected]="o.value === statusFilter">{{ o.label }}</option>
 			</select>
 		</label>
 	</header>
