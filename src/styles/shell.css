@@ -130,7 +130,9 @@
 	display: block;
 	min-width: 0;
 }
+/* Also an .empty-state: restore its flex column, which .app-layout__detail's display: block overrode. */
 .app-no-selection {
+	display: flex;
 	min-height: 20rem;
 	justify-content: center;
 }
