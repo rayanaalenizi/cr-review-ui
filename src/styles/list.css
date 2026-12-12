@@ -191,3 +191,39 @@ td.cr-list__delta[data-sign='zero'] {
 		padding: var(--space-4);
 	}
 }
+
+/*
+ * ---------- A very narrow list card (phones up to ~420px) ----------
+ * With "Pending approval" on one line the four columns need about 390px, more than a phone's card,
+ * and the card clips (QA-016). Here the pill shows only its first word ("Pending"). The rest is hidden
+ * the visually-hidden way, so it stays in the text and screen readers still read "Pending approval".
+ * Cell padding also tightens (so "agreement" still fits whole at 360px with "Approved"), and as a last resort a title may break inside a long word,
+ * so the table can always shrink to the card instead of being clipped.
+ */
+@container cr-list (max-width: 400px) {
+	.cr-list__table th,
+	.cr-list__table td {
+		padding-left: calc(var(--space-1) * 1.5); /* 12px between columns instead of 16px */
+		padding-right: calc(var(--space-1) * 1.5);
+	}
+	.cr-list__table th:first-child,
+	.cr-list__table td:first-child {
+		padding-left: var(--space-3);
+	}
+	.cr-list__table th:last-child,
+	.cr-list__table td:last-child {
+		padding-right: var(--space-3);
+	}
+	.cr-list__title {
+		overflow-wrap: anywhere;
+	}
+	.cr-list__table .cr-status__rest {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+}

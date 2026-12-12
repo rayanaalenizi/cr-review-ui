@@ -87,7 +87,13 @@
 					</button>
 				</td>
 				<td>
-					<span class="cr-status" [attr.data-status]="cr.status">{{ statusLabel(cr.status) }}</span>
+					<!-- One text run, so the pill reads "Pending approval" everywhere; a very narrow card
+					     visually hides the rest after the first word (see list.css). -->
+					<span *ngIf="statusParts(cr.status) as label" class="cr-status" [attr.data-status]="cr.status">
+						<span class="cr-status__text"
+							>{{ label.lead }}<span *ngIf="label.rest" class="cr-status__rest">{{ label.rest }}</span></span
+						>
+					</span>
 				</td>
 				<td class="cr-list__delta" [attr.data-sign]="deltaSign(cr.delta)">{{ deltaText(cr) }}</td>
 			</tr>

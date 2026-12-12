@@ -230,6 +230,15 @@ describe('CrListComponent row presentation and selection', () => {
 		expect(status?.getAttribute('data-status')).toBe('PENDING_APPROVAL');
 	});
 
+	it('marks the words after the first in a pill, so a narrow card can hide them without changing the text', async () => {
+		const fixture = await render(users.approver);
+		const pending = rowFor(fixture, 'CR-1').querySelector('.cr-status');
+		expect(pending?.querySelector('.cr-status__rest')?.textContent).toBe(' approval');
+		const draft = rowFor(fixture, 'CR-3').querySelector('.cr-status');
+		expect(draft?.textContent?.trim()).toBe('Draft');
+		expect(draft?.querySelector('.cr-status__rest')).toBeNull();
+	});
+
 	it('labels filter options in words but keeps the raw status as their value', async () => {
 		const fixture = await render(users.approver);
 		const options = Array.from(fixture.nativeElement.querySelectorAll('.cr-list__filter option') as NodeListOf<HTMLOptionElement>);

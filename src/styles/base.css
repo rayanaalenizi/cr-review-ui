@@ -72,7 +72,7 @@ textarea {
 
 select,
 textarea {
-	border: 1px solid var(--color-border-strong);
+	border: 1px solid var(--color-border-control);
 	border-radius: var(--radius-md);
 	background: var(--color-surface);
 	color: var(--color-text);
@@ -92,7 +92,7 @@ select {
 }
 select:hover,
 textarea:hover {
-	border-color: var(--gray-400);
+	border-color: var(--color-border-control-hover);
 }
 textarea {
 	display: block;

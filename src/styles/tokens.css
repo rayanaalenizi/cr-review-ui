@@ -108,6 +108,10 @@
 	--color-surface-sunken: var(--gray-50);
 	--color-border: var(--gray-200);
 	--color-border-strong: var(--gray-300);
+	/* Form controls (select, textarea): the border is what shows where the field is, so it needs 3:1
+	   (WCAG 1.4.11): gray 400 is 3.62:1 on white. Hover goes one step darker so it stays distinct. */
+	--color-border-control: var(--gray-400);
+	--color-border-control-hover: var(--gray-500);
 	--color-text: var(--gray-800);
 	--color-text-strong: var(--gray-900);
 	--color-text-muted: var(--gray-500);

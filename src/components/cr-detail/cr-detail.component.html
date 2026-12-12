@@ -48,7 +48,8 @@
 			<!-- Stat blocks; their labels (Before, After, Change) come from data-label via CSS. -->
 			<p class="cr-detail__totals">
 				<span class="cr-stat" data-label="Before">{{ fmt(v.baselineTotal) }}</span>
-				<span class="cr-stat__arrow"> → </span>
+				<!-- Decorative: the Before/After labels already say it, so screen readers skip the arrow. -->
+				<span class="cr-stat__arrow" aria-hidden="true"> → </span>
 				<span class="cr-stat" data-label="After">{{ fmt(v.proposedTotal) }}</span>
 				<strong class="cr-detail__delta cr-stat cr-stat--delta" data-label="Change" [attr.data-sign]="deltaSign(v.delta)"
 					><span class="visually-hidden"> (</span>Δ {{ fmtSigned(v.delta) }}<span class="visually-hidden">)</span></strong
@@ -83,7 +84,8 @@
 								<span class="cr-diff__description">
 									<ng-container *ngIf="row.changed.description; else sameDescription">
 										<del class="cr-diff__field--changed">{{ row.baseline?.description }}</del>
-										<span class="cr-diff__arrow"> → </span>
+										<!-- The arrow is for the eye; screen readers hear "changed to" instead of "right arrow". -->
+										<span class="cr-diff__arrow" aria-hidden="true"> → </span><span class="visually-hidden">changed to </span>
 										<ins class="cr-diff__field--changed">{{ row.proposed?.description }}</ins>
 									</ng-container>
 									<ng-template #sameDescription>{{ (row.proposed ?? row.baseline)?.description }}</ng-template>
