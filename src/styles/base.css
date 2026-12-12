@@ -128,6 +128,11 @@ textarea[aria-invalid='true'] {
 	outline-offset: 4px;
 }
 
+/* Keeps a short code such as "SKU-B" on one line (browsers may wrap after a hyphen). */
+.nowrap {
+	white-space: nowrap;
+}
+
 /* Read by screen readers, not shown on screen. */
 .visually-hidden {
 	position: absolute;
