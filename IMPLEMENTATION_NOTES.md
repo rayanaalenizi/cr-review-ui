@@ -43,9 +43,21 @@ focus rings, down to ~360px, reduced motion), with status always shown as text, 
 **Task 5:** see Testing strategy. I also added a `format:check` script and the demo shell's Latency /
 Fail next request controls, so slow and failing calls can be shown without devtools.
 
+**Reviewer UX improvements (after an outside review)**
+- List: the selected CR stays listed (with "Doesn't match the filter") when its status leaves the
+  active filter; status options show counts; a Refresh button reloads the list.
+- Detail: a hint explains why Reject is disabled; each diff line shows its signed difference; changed
+  lines come first and unchanged ones collapse behind "Show N unchanged"; a warning appears if the
+  server's totals disagree with the line items; on wide screens the decision panel stays in view.
+- I chose not to hide Approve for read-only users: the provided test expects it disabled, and the
+  one-line reason explains it (D1).
+
 ## 2. Component & state model
 
-- **List** keeps `ViewState<CrSummary[]>` and a `statusFilter`; `visibleRows` is derived from them.
+- **List** keeps `ViewState<CrSummary[]>` and a `statusFilter`; `visibleRows` is derived from them by
+  the pure `filterKeeping()`, which also keeps the selected row if its status changed while it was on
+  screen. The filter options and their counts are rebuilt once per state change, and its own `loadSeq`
+  drops stale responses when Refresh or Retry overlap.
 - **Detail** keeps `state: ViewState<CrDetailView>`. `CrDetailView` is built once per load by the pure
   `buildDetailView(cr)`: the CR, diff rows (changed fields, line totals), totals and delta, sorted timeline.
   The template binds to these arrays, which stay the same until the next load.
@@ -72,7 +84,8 @@ Fail next request controls, so slow and failing calls can be shown without devto
 | The list never rolls back to older data | `mergeUpdate()`: newer `updatedAt` wins |
 | Reject reason is trimmed, non-blank, at most 500 chars | Validators on the `FormControl`; `.trim()` on send; error on touched or submit attempt |
 | Timeline is oldest-first without mutating the response | `sortTimeline()` sorts a copy (stable; bad dates sort last) |
-| Totals and delta are consistent with the diff | Both computed from the line items in `buildDetailView()` |
+| Totals and delta are consistent with the diff | Both computed from the line items in `buildDetailView()`; a warning shows if the server's totals differ |
+| The open CR never vanishes from the list because its own status changed | `filterKeeping()` keeps it, marked "Doesn't match the filter" |
 
 ## 4. Testing strategy
 
@@ -86,7 +99,7 @@ Fail next request controls, so slow and failing calls can be shown without devto
   an action is in flight" use a 20 ms mock latency and short real waits; fast, but worth moving to fake timers.
 - Bug fixes come with tests that pin them. I checked the main ones by putting the bug back: diff
   comparing only `unitPrice` (11 tests fail), permission checking status only (11 fail), and an action
-  result after switching CR not reaching the list, QA-006 (2 fail). 182 tests pass in total.
+  result after switching CR not reaching the list, QA-006 (2 fail). 235 tests pass in total.
 - **Skipped:** no real screen reader (only the accessibility tree), the empty-org state is not reachable
   with the fixtures (covered only by a component test with a stubbed API), no end-to-end tests.
 
@@ -124,7 +137,7 @@ modify all of it.
 
 - A real `HttpClient` with Observables and `switchMap` instead of the request counter.
 - Routing and deep links (`/cr/:id`), so a CR can be shared and survives a reload.
-- A confirmation step for Approve, and a warning when server totals disagree with the line items.
+- A confirmation step for Approve, and the decision panel in view at 1280px too (today only from ~1500px).
 - End-to-end tests (Playwright) and visual regression tests for the design.
 - Translatable status labels and messages (i18n).
 - Run the Prettier check on HTML and CSS too, not only `.ts`.
