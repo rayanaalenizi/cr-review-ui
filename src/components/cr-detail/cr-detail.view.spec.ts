@@ -1,4 +1,4 @@
-import { actionLabel, buildDetailView, diffSummary, lineItemsTotal, sortTimeline } from './cr-detail.view';
+import { actionLabel, buildDetailView, diffSummary, lineDelta, lineItemsTotal, sortTimeline } from './cr-detail.view';
 import { details } from '../../api/fixtures';
 import { CrDetail, TimelineEntry } from '../../models/cr.models';
 
@@ -115,5 +115,35 @@ describe('buildDetailView diff badges and summary', () => {
 		const view = buildDetailView(copy(details['CR-1']));
 		expect(view.diff.map((r) => r.kindLabel)).toEqual(['Changed', 'Unchanged']);
 		expect(view.diffSummary).toBe('1 changed, 1 unchanged');
+	});
+});
+
+describe('lineDelta', () => {
+	const item = { sku: 'SKU-X', description: 'X', quantity: 3, unitPrice: 10.1 };
+
+	it('is the after line total minus the before line total', () => {
+		expect(lineDelta({ baseline: { ...item, quantity: 10, unitPrice: 500 }, proposed: { ...item, quantity: 11, unitPrice: 500 } })).toBe(
+			500,
+		);
+		expect(lineDelta({ baseline: { ...item, unitPrice: 20 }, proposed: { ...item, unitPrice: 15 } })).toBe(-15);
+	});
+
+	it('is 0 for an unchanged line', () => {
+		expect(lineDelta({ baseline: item, proposed: item })).toBe(0);
+	});
+
+	it('counts the missing side of an added or removed line as 0', () => {
+		expect(lineDelta({ proposed: item })).toBe(30.3);
+		expect(lineDelta({ baseline: item })).toBe(-30.3);
+	});
+
+	it('is set on every row built by buildDetailView', () => {
+		const cr = copy(details['CR-1']);
+		cr.proposedLineItems = [cr.proposedLineItems[0], { sku: 'SKU-N', description: 'New', quantity: 1, unitPrice: 99.99 }];
+		expect(buildDetailView(cr).diff.map((r) => [r.sku, r.lineDelta])).toEqual([
+			['SKU-A', 500],
+			['SKU-B', -3000],
+			['SKU-N', 99.99],
+		]);
 	});
 });

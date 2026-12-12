@@ -510,6 +510,38 @@ describe('CrDetailComponent diff, totals and timeline', () => {
 		expect(text(el(fixture).querySelector('.cr-diff__proposed-total'))).toBe('USD 8,500.00');
 	});
 
+	it("shows each line's signed difference, and the total difference in the totals row", async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const deltas = diffRows(fixture).map((r) => text(r.querySelector('.cr-diff__line-delta')));
+		expect(deltas).toEqual(['+USD 500.00', 'USD 0.00']);
+		expect(diffRows(fixture).map((r) => r.querySelector('.cr-diff__line-delta')?.getAttribute('data-sign'))).toEqual(['up', 'zero']);
+		expect(text(el(fixture).querySelector('.cr-diff__delta-total'))).toBe('+USD 500.00');
+		expect(el(fixture).querySelector('.cr-diff__line-delta')?.getAttribute('data-label')).toBe('Difference');
+	});
+
+	it('shows the full line total as the difference of an added or removed line', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrDetailComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		const cr1 = details['CR-1'];
+		const swapped: CrDetail = {
+			...cr1,
+			proposedLineItems: [cr1.proposedLineItems[0], { sku: 'SKU-N', description: 'New', quantity: 2, unitPrice: 75 }],
+		};
+		jest.spyOn(TestBed.inject(CrApiService), 'getChangeRequest').mockResolvedValue(swapped);
+		const fixture = TestBed.createComponent(CrDetailComponent);
+		fixture.componentInstance.id = 'CR-1';
+		fixture.detectChanges();
+		await flush();
+		fixture.detectChanges();
+
+		const bySku = (sku: string) => diffRows(fixture).find((r) => text(r.querySelector('.cr-diff__sku')) === sku);
+		expect(text(bySku('SKU-B')?.querySelector('.cr-diff__line-delta'))).toBe('\u2212USD 3,000.00');
+		expect(text(bySku('SKU-N')?.querySelector('.cr-diff__line-delta'))).toBe('+USD 150.00');
+	});
+
 	it('shows an unsigned zero delta for CR-2', async () => {
 		const fixture = await render(users.approver, 'CR-2');
 		expect(text(el(fixture).querySelector('.cr-detail__delta'))).toBe('(Δ USD 0.00)');
@@ -1053,7 +1085,7 @@ describe('CrDetailComponent presentation', () => {
 		const labels = (selector: string) => Array.from(el(fixture).querySelectorAll(selector)).map((c) => c.getAttribute('data-label'));
 		expect(labels('.cr-diff__before')).toEqual(['Before', 'Before']);
 		expect(labels('.cr-diff__after')).toEqual(['After', 'After']);
-		expect(labels('.cr-diff__totals td')).toEqual(['Before', 'After']);
+		expect(labels('.cr-diff__totals td')).toEqual(['Before', 'After', 'Difference']);
 	});
 
 	it('draws each kind icon as an SVG, not a font glyph (the pencil character read like a "no entry" sign)', async () => {

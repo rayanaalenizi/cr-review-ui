@@ -74,6 +74,7 @@
 							<th>Change</th>
 							<th class="cr-diff__head-before">Before</th>
 							<th class="cr-diff__head-after">After</th>
+							<th class="cr-diff__head-delta">Difference</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -135,13 +136,20 @@
 									</ng-container>
 								</ng-container>
 							</td>
+							<!-- After minus before for this line, signed; the tint follows the sign, which the text also carries. -->
+							<td class="cr-diff__line-delta" data-label="Difference" [attr.data-sign]="deltaSign(row.lineDelta)">
+								{{ fmtSigned(row.lineDelta) }}
+							</td>
 						</tr>
 					</tbody>
 					<tfoot>
 						<tr class="cr-diff__totals">
-							<th scope="row" colspan="2">Total (Δ {{ fmtSigned(v.delta) }})</th>
+							<th scope="row" colspan="2">Total</th>
 							<td class="cr-diff__baseline-total" data-label="Before">{{ fmt(v.baselineTotal) }}</td>
 							<td class="cr-diff__proposed-total" data-label="After">{{ fmt(v.proposedTotal) }}</td>
+							<td class="cr-diff__delta-total cr-diff__line-delta" data-label="Difference" [attr.data-sign]="deltaSign(v.delta)">
+								{{ fmtSigned(v.delta) }}
+							</td>
 						</tr>
 					</tfoot>
 				</table>

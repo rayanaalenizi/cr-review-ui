@@ -289,6 +289,26 @@
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
+/* Per-line difference: right-aligned with tabular digits so amounts line up; tinted by direction (the sign is in the text). */
+.cr-diff__table .cr-diff__line-delta,
+.cr-diff__table .cr-diff__head-delta {
+	text-align: right;
+}
+.cr-diff__line-delta {
+	font-variant-numeric: tabular-nums;
+	font-weight: var(--weight-semibold);
+	white-space: nowrap;
+}
+.cr-diff__line-delta[data-sign='up'] {
+	color: var(--delta-up-fg);
+}
+.cr-diff__line-delta[data-sign='down'] {
+	color: var(--delta-down-fg);
+}
+.cr-diff__line-delta[data-sign='zero'] {
+	color: var(--delta-zero-fg);
+	font-weight: var(--weight-regular);
+}
 .cr-diff__row[data-kind='unchanged'] .cr-diff__after {
 	color: inherit;
 }
@@ -408,7 +428,7 @@ ins.cr-diff__field--changed {
 	.cr-diff__table td[data-label] {
 		display: grid;
 		flex: 1 1 100%;
-		grid-template-columns: 4rem minmax(0, 1fr);
+		grid-template-columns: 6rem minmax(0, 1fr); /* wide enough for the longest label, DIFFERENCE */
 		column-gap: var(--space-2);
 		white-space: normal;
 	}
@@ -424,6 +444,9 @@ ins.cr-diff__field--changed {
 	}
 	.cr-diff__table td[data-label] > * {
 		grid-column: 2;
+	}
+	.cr-diff__table td.cr-diff__line-delta {
+		text-align: left;
 	}
 	.cr-diff__totals th {
 		flex: 1 1 100%;

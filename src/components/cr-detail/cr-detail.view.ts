@@ -6,6 +6,8 @@ import { computeDiff, DiffKind, DiffRow, LineItemField } from '../diff.util';
 export interface DiffRowView extends DiffRow {
 	baselineLineTotal: number | null;
 	proposedLineTotal: number | null;
+	/** After minus before line total, rounded to cents: a removed line is minus its old total, an added line its new total. */
+	lineDelta: number;
 	changed: Record<LineItemField, boolean>;
 	/** Badge text for the kind of change, e.g. 'Changed'. The template draws a matching SVG icon next to it. */
 	kindLabel: string;
@@ -88,12 +90,28 @@ export function sortTimeline(audit: readonly TimelineEntry[]): TimelineEntry[] {
 	});
 }
 
+/** A line's quantity x unit price, rounded to cents. */
+function lineTotal(item: LineItem): number {
+	return round2(item.quantity * item.unitPrice);
+}
+
+/**
+ * The money change of one diff row: proposed line total minus baseline line total. A missing side
+ * counts as 0, so an added line is +its total and a removed line -its total. Pure.
+ */
+export function lineDelta(row: Pick<DiffRow, 'baseline' | 'proposed'>): number {
+	const before = row.baseline ? lineTotal(row.baseline) : 0;
+	const after = row.proposed ? lineTotal(row.proposed) : 0;
+	return round2(after - before);
+}
+
 function toRowView(row: DiffRow): DiffRowView {
 	const fields = row.changedFields ?? [];
 	return {
 		...row,
-		baselineLineTotal: row.baseline ? round2(row.baseline.quantity * row.baseline.unitPrice) : null,
-		proposedLineTotal: row.proposed ? round2(row.proposed.quantity * row.proposed.unitPrice) : null,
+		baselineLineTotal: row.baseline ? lineTotal(row.baseline) : null,
+		proposedLineTotal: row.proposed ? lineTotal(row.proposed) : null,
+		lineDelta: lineDelta(row),
 		changed: {
 			quantity: fields.includes('quantity'),
 			unitPrice: fields.includes('unitPrice'),
