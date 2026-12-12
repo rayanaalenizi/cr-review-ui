@@ -140,6 +140,29 @@
 	border-radius: 50%;
 }
 
+/* QA-021: nothing else matches the filter. One quiet line under the kept row, instead of the full empty state above it. */
+.cr-list__kept-note {
+	margin: 0;
+	padding: var(--space-3) var(--space-5);
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
+}
+/* A small text-style button inside a sentence; still a real <button> with the shared focus ring. */
+.cr-list__link-btn {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--brand-600);
+	font: inherit;
+	font-weight: var(--weight-medium);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	cursor: pointer;
+}
+.cr-list__link-btn:hover {
+	color: var(--brand-700);
+}
+
 /* Deltas: right-aligned, equal-width digits so amounts line up, tinted by direction. */
 .cr-list__table .cr-list__delta {
 	text-align: right;

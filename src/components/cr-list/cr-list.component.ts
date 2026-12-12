@@ -1,4 +1,4 @@
-import { Component, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
+import { AfterViewChecked, Component, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CrApiService } from '../../api/cr-api.service';
 import { SessionService } from '../../session/session.service';
@@ -99,7 +99,7 @@ export function filterOptions(filters: readonly StatusFilter[], counts: FilterCo
 	imports: [CommonModule, KeepTogetherPipe],
 	templateUrl: './cr-list.component.html',
 })
-export class CrListComponent implements OnInit {
+export class CrListComponent implements OnInit, AfterViewChecked {
 	@Output() select = new EventEmitter<string>();
 	/** Id of the CR open in the detail pane; its row is highlighted and marked aria-current. */
 	@Input() selectedId: string | null = null;
@@ -121,6 +121,15 @@ export class CrListComponent implements OnInit {
 	@ViewChild('heading', { static: true }) private heading?: ElementRef<HTMLElement>;
 	@ViewChild('statusSelect', { static: true }) private statusSelect?: ElementRef<HTMLSelectElement>;
 	@ViewChild('refreshBtn', { static: true }) private refreshBtn?: ElementRef<HTMLButtonElement>;
+	/** Only rendered in the error state, so not static: it exists once the view shows that state. */
+	@ViewChild('retryBtn') private retryBtn?: ElementRef<HTMLButtonElement>;
+
+	/**
+	 * Where focus goes once a Refresh has settled and the view shows the result, or null. Set by
+	 * refresh(), used (and cleared) in ngAfterViewChecked: only then is Refresh re-enabled (or Retry
+	 * rendered), and a browser will not focus a disabled button.
+	 */
+	private focusAfterRefresh: 'refresh' | 'retry' | null = null;
 
 	/**
 	 * Every update received from the detail pane, by id. A list load that started before an action
@@ -167,14 +176,28 @@ export class CrListComponent implements OnInit {
 	/**
 	 * Reload the list from the header's Refresh button. The selection (an input from the shell) and
 	 * the filter are untouched. The button is disabled while loading, which drops keyboard focus to
-	 * the page in a browser, so focus goes back to it once the load settles, unless the user moved on.
+	 * the page in a browser, so focus is restored once the load settles (see ngAfterViewChecked).
 	 */
 	async refresh(): Promise<void> {
 		if (this.isLoading) return; // also guarded here, not only by the disabled button
 		await this.load();
-		const button = this.refreshBtn?.nativeElement;
+		// Focusing here would be too early (QA-020): the button is still [disabled] until change detection runs.
+		this.focusAfterRefresh = this.state.status === 'error' ? 'retry' : 'refresh';
+	}
+
+	/**
+	 * QA-020: after a Refresh, put focus on Refresh again, or on Retry when the load failed (the next
+	 * thing to do; the error text itself is announced by its role="alert"). Only if focus is still
+	 * lost on the page: if the user moved to another control during a slow load, leave them there.
+	 */
+	ngAfterViewChecked(): void {
+		const target = this.focusAfterRefresh;
+		if (!target) return;
+		this.focusAfterRefresh = null;
+		const button = (target === 'retry' ? this.retryBtn : this.refreshBtn)?.nativeElement;
 		const active = button?.ownerDocument.activeElement;
-		if (button && (!active || active === button.ownerDocument.body)) button.focus();
+		const lost = !active || active === button?.ownerDocument.body || active === this.refreshBtn?.nativeElement;
+		if (button && lost) button.focus();
 	}
 
 	/** Retry from the error state. The Retry button is about to disappear, so focus moves to the list heading first. */
@@ -229,6 +252,15 @@ export class CrListComponent implements OnInit {
 	 */
 	get isFilteredEmpty(): boolean {
 		return this.state.status === 'loaded' && !this.visibleRows.some((row) => matchesFilter(row, this.statusFilter));
+	}
+
+	/**
+	 * QA-021: nothing matches the filter, yet the kept selected row is still listed. Then a one-line
+	 * note under that row replaces the big filtered-empty state, which would read as "nothing here"
+	 * right above a row. Null otherwise (only one row is ever kept).
+	 */
+	get keptOnlyRow(): CrSummary | null {
+		return this.isFilteredEmpty ? this.visibleRows[0] ?? null : null;
 	}
 
 	/** The one place the view state changes, so the option counts can never disagree with the rows. */

@@ -63,7 +63,7 @@
 		<p class="empty-state__title">Couldn't load change requests</p>
 		<p class="empty-state__text cr-list__error-detail">{{ state.error }}</p>
 		<p class="empty-state__text">Check your connection, then try again.</p>
-		<button type="button" class="cr-list__retry btn" (click)="retry()">Retry</button>
+		<button #retryBtn type="button" class="cr-list__retry btn" (click)="retry()">Retry</button>
 	</div>
 
 	<div *ngIf="state.status === 'empty'" class="cr-list__empty empty-state">
@@ -78,7 +78,8 @@
 		<button type="button" class="cr-list__refresh btn" (click)="retry()">Check again</button>
 	</div>
 
-	<div *ngIf="isFilteredEmpty" class="cr-list__filtered-empty empty-state" role="status">
+	<!-- Nothing matches the filter and no kept row is listed (with a kept row, see the note under the table). -->
+	<div *ngIf="isFilteredEmpty && !keptOnlyRow" class="cr-list__filtered-empty empty-state" role="status">
 		<span class="empty-state__icon" aria-hidden="true">
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 				<path d="M3 5h18l-7 8v6l-4-2v-4L3 5Z" />
@@ -89,7 +90,6 @@
 		<button type="button" class="cr-list__clear-filter btn" (click)="clearFilter()">Clear filter</button>
 	</div>
 
-	<!-- Also shown under the filtered-empty message when the only row left is the selected one (kept visible). -->
 	<table *ngIf="state.status === 'loaded' && visibleRows.length" class="cr-list__table">
 		<thead>
 			<tr>
@@ -138,4 +138,11 @@
 			</tr>
 		</tbody>
 	</table>
+
+	<!-- The only row left is the selected one, kept after its status changed. A plain line, not role="status":
+	     it must not be announced over the detail pane's "Change request approved." -->
+	<p *ngIf="keptOnlyRow as kept" class="cr-list__kept-note">
+		No other change requests are “{{ filterLabel(statusFilter) }}”. {{ kept.id }} stays listed while it's open.
+		<button type="button" class="cr-list__clear-filter cr-list__link-btn" (click)="clearFilter()">Clear filter</button>
+	</p>
 </section>
