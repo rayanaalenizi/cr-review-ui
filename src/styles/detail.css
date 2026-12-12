@@ -135,6 +135,10 @@
 	color: var(--delta-zero-fg);
 }
 
+.cr-detail__totals-warning {
+	margin-top: var(--space-3);
+}
+
 /* ---------- Diff table ---------- */
 .cr-diff {
 	container: cr-diff / inline-size;
@@ -289,6 +293,26 @@
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
+/* Per-line difference: right-aligned with tabular digits so amounts line up; tinted by direction (the sign is in the text). */
+.cr-diff__table .cr-diff__line-delta,
+.cr-diff__table .cr-diff__head-delta {
+	text-align: right;
+}
+.cr-diff__line-delta {
+	font-variant-numeric: tabular-nums;
+	font-weight: var(--weight-semibold);
+	white-space: nowrap;
+}
+.cr-diff__line-delta[data-sign='up'] {
+	color: var(--delta-up-fg);
+}
+.cr-diff__line-delta[data-sign='down'] {
+	color: var(--delta-down-fg);
+}
+.cr-diff__line-delta[data-sign='zero'] {
+	color: var(--delta-zero-fg);
+	font-weight: var(--weight-regular);
+}
 .cr-diff__row[data-kind='unchanged'] .cr-diff__after {
 	color: inherit;
 }
@@ -328,6 +352,28 @@ ins.cr-diff__field--changed {
 		padding-left: var(--space-2);
 		padding-right: var(--space-2);
 	}
+}
+
+/* Collapsed unchanged lines. Explicit, because the stacked phone layout gives tbody display: block. */
+.cr-diff__table tbody[hidden] {
+	display: none;
+}
+/* Show / Hide unchanged: under the table, the chevron points down when collapsed and up when expanded. */
+.cr-diff__toggle {
+	margin-top: var(--space-3);
+	gap: var(--space-1);
+}
+.cr-diff__toggle-icon {
+	width: 1rem;
+	height: 1rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.cr-diff__toggle[aria-expanded='true'] .cr-diff__toggle-icon {
+	transform: rotate(180deg);
 }
 
 /* Item cell: SKU on top, description below. */
@@ -408,7 +454,7 @@ ins.cr-diff__field--changed {
 	.cr-diff__table td[data-label] {
 		display: grid;
 		flex: 1 1 100%;
-		grid-template-columns: 4rem minmax(0, 1fr);
+		grid-template-columns: 6rem minmax(0, 1fr); /* wide enough for the longest label, DIFFERENCE */
 		column-gap: var(--space-2);
 		white-space: normal;
 	}
@@ -424,6 +470,9 @@ ins.cr-diff__field--changed {
 	}
 	.cr-diff__table td[data-label] > * {
 		grid-column: 2;
+	}
+	.cr-diff__table td.cr-diff__line-delta {
+		text-align: left;
 	}
 	.cr-diff__totals th {
 		flex: 1 1 100%;
@@ -449,6 +498,54 @@ ins.cr-diff__field--changed {
 @media (min-width: 1240px) {
 	.cr-detail__columns {
 		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+	}
+}
+
+/*
+ * ---------- A wide detail pane: the decision panel in a sticky side column ----------
+ * When the pane has room for the diff table AND a side column (very wide screens), the decision panel
+ * moves next to the diff and stays in view (position: sticky) while a long diff scrolls. The timeline
+ * goes under the diff, so the sticky panel never slides over other content. DOM and tab order are
+ * unchanged (header, diff, decision, timeline); only the placement changes. Narrower panes keep the
+ * stacked layout above. The panel is only sticky when the viewport is tall enough to show all of it.
+ * No transitions are involved, so nothing moves under prefers-reduced-motion.
+ */
+app-cr-detail {
+	container: cr-detail / inline-size;
+}
+@container cr-detail (min-width: 58rem) {
+	.cr-detail {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(18rem, 21rem);
+		align-items: start;
+		gap: var(--space-5);
+	}
+	/* Loading, error, header: full width. */
+	.cr-detail > * {
+		grid-column: 1 / -1;
+	}
+	.cr-detail__columns {
+		display: contents;
+	}
+	.cr-detail .cr-diff {
+		grid-column: 1;
+		grid-row: 2;
+	}
+	.cr-detail .cr-timeline {
+		grid-column: 1;
+		grid-row: 3;
+	}
+	.cr-detail .cr-actions {
+		grid-column: 2;
+		grid-row: 2 / span 2;
+	}
+}
+@media (min-height: 40rem) {
+	@container cr-detail (min-width: 58rem) {
+		.cr-detail .cr-actions {
+			position: sticky;
+			top: var(--space-6);
+		}
 	}
 }
 
@@ -638,6 +735,10 @@ ins.cr-diff__field--changed {
 .cr-actions__reason-count--over {
 	color: var(--danger-fg);
 	font-weight: var(--weight-semibold);
+}
+.cr-actions__reason-hint {
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
 }
 .cr-actions__reason-error {
 	display: flex;

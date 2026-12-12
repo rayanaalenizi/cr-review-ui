@@ -1,4 +1,15 @@
-import { actionLabel, buildDetailView, diffSummary, lineItemsTotal, sortTimeline } from './cr-detail.view';
+import {
+	actionLabel,
+	buildDetailView,
+	diffSummary,
+	lineDelta,
+	lineItemsTotal,
+	orderDiffRows,
+	sortTimeline,
+	splitDiffRows,
+	totalsMismatchWarning,
+	unchangedToggleLabel,
+} from './cr-detail.view';
 import { details } from '../../api/fixtures';
 import { CrDetail, TimelineEntry } from '../../models/cr.models';
 
@@ -115,5 +126,111 @@ describe('buildDetailView diff badges and summary', () => {
 		const view = buildDetailView(copy(details['CR-1']));
 		expect(view.diff.map((r) => r.kindLabel)).toEqual(['Changed', 'Unchanged']);
 		expect(view.diffSummary).toBe('1 changed, 1 unchanged');
+	});
+});
+
+describe('lineDelta', () => {
+	const item = { sku: 'SKU-X', description: 'X', quantity: 3, unitPrice: 10.1 };
+
+	it('is the after line total minus the before line total', () => {
+		expect(lineDelta({ baseline: { ...item, quantity: 10, unitPrice: 500 }, proposed: { ...item, quantity: 11, unitPrice: 500 } })).toBe(
+			500,
+		);
+		expect(lineDelta({ baseline: { ...item, unitPrice: 20 }, proposed: { ...item, unitPrice: 15 } })).toBe(-15);
+	});
+
+	it('is 0 for an unchanged line', () => {
+		expect(lineDelta({ baseline: item, proposed: item })).toBe(0);
+	});
+
+	it('counts the missing side of an added or removed line as 0', () => {
+		expect(lineDelta({ proposed: item })).toBe(30.3);
+		expect(lineDelta({ baseline: item })).toBe(-30.3);
+	});
+
+	it('is set on every row built by buildDetailView', () => {
+		const cr = copy(details['CR-1']);
+		cr.proposedLineItems = [cr.proposedLineItems[0], { sku: 'SKU-N', description: 'New', quantity: 1, unitPrice: 99.99 }];
+		expect(buildDetailView(cr).diff.map((r) => [r.sku, r.lineDelta])).toEqual([
+			['SKU-A', 500],
+			['SKU-B', -3000],
+			['SKU-N', 99.99],
+		]);
+	});
+});
+
+describe('orderDiffRows and splitDiffRows', () => {
+	const rows = [
+		{ sku: 'U1', kind: 'unchanged' as const },
+		{ sku: 'C1', kind: 'changed' as const },
+		{ sku: 'U2', kind: 'unchanged' as const },
+		{ sku: 'R1', kind: 'removed' as const },
+		{ sku: 'A1', kind: 'added' as const },
+	];
+
+	it('puts changed, removed and added rows first, then unchanged, each group in its original order', () => {
+		expect(orderDiffRows(rows).map((r) => r.sku)).toEqual(['C1', 'R1', 'A1', 'U1', 'U2']);
+	});
+
+	it('splits rows into the changed group and the unchanged group without mutating the input', () => {
+		const input = [...rows];
+		const { changed, unchanged } = splitDiffRows(input);
+		expect(changed.map((r) => r.sku)).toEqual(['C1', 'R1', 'A1']);
+		expect(unchanged.map((r) => r.sku)).toEqual(['U1', 'U2']);
+		expect(input).toEqual(rows);
+	});
+
+	it('handles an empty diff', () => {
+		expect(orderDiffRows([])).toEqual([]);
+	});
+});
+
+describe('buildDetailView collapsible unchanged lines', () => {
+	it('is collapsible when there are both changes and unchanged lines (CR-1)', () => {
+		const view = buildDetailView(copy(details['CR-1']));
+		expect(view.collapsibleUnchanged).toBe(true);
+		expect(view.changedRows.map((r) => r.sku)).toEqual(['SKU-A']);
+		expect(view.unchangedRows.map((r) => r.sku)).toEqual(['SKU-B']);
+		expect(view.diff.map((r) => r.sku)).toEqual(['SKU-A', 'SKU-B']);
+	});
+
+	it('is not collapsible without changes (CR-3) or without unchanged lines (CR-2)', () => {
+		expect(buildDetailView(copy(details['CR-3'])).collapsibleUnchanged).toBe(false);
+		expect(buildDetailView(copy(details['CR-2'])).collapsibleUnchanged).toBe(false);
+	});
+});
+
+describe('unchangedToggleLabel', () => {
+	it('names the count while collapsed, and offers to hide once shown', () => {
+		expect(unchangedToggleLabel(3, false)).toBe('Show 3 unchanged');
+		expect(unchangedToggleLabel(3, true)).toBe('Hide unchanged');
+	});
+});
+
+describe('totalsMismatchWarning', () => {
+	it('is null when the server totals match the line items, to the cent', () => {
+		expect(totalsMismatchWarning({ baseline: 8000, proposed: 8500 }, { baseline: 8000, proposed: 8500 }, 'USD')).toBeNull();
+		expect(totalsMismatchWarning({ baseline: 0.1 + 0.2, proposed: 1 }, { baseline: 0.3, proposed: 1 }, 'USD')).toBeNull();
+	});
+
+	it('names both pairs of totals when either one differs', () => {
+		expect(totalsMismatchWarning({ baseline: 8000, proposed: 8600 }, { baseline: 8000, proposed: 8500 }, 'USD')).toBe(
+			"The totals from the server (before USD 8,000.00, after USD 8,600.00) don't match the line items " +
+				'(before USD 8,000.00, after USD 8,500.00). The figures shown are calculated from the line items.',
+		);
+		expect(totalsMismatchWarning({ baseline: 7999.99, proposed: 8500 }, { baseline: 8000, proposed: 8500 }, 'USD')).not.toBeNull();
+	});
+});
+
+describe('buildDetailView totals warning', () => {
+	it('has no warning for the fixtures, whose totals agree with their line items', () => {
+		['CR-1', 'CR-2', 'CR-3', 'CR-9'].forEach((id) => expect(buildDetailView(copy(details[id])).totalsWarning).toBeNull());
+	});
+
+	it('warns when the response totals disagree, and still shows the line-item totals', () => {
+		const cr = { ...copy(details['CR-1']), newTotal: 9000 };
+		const view = buildDetailView(cr);
+		expect(view.totalsWarning).toContain('(before USD 8,000.00, after USD 9,000.00)');
+		expect(view.proposedTotal).toBe(8500);
 	});
 });

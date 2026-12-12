@@ -162,4 +162,14 @@
 
 	/* Focus ring: 2px brand outline with a white gap, visible on any surface. */
 	--focus-ring: 0 0 0 2px var(--gray-0), 0 0 0 4px var(--color-focus);
+
+	/* Layout: the widest the header and the two panes get. */
+	--layout-max-width: 1320px;
+}
+
+/* Very wide screens give the detail pane room for a side column with the decision panel (see detail.css). */
+@media (min-width: 1500px) {
+	:root {
+		--layout-max-width: 1600px;
+	}
 }

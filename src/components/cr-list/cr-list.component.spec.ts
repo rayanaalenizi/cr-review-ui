@@ -1,9 +1,18 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { CrListComponent, filterByStatus, mergeUpdate } from './cr-list.component';
+import {
+	countByFilter,
+	CrListComponent,
+	filterByStatus,
+	filterKeeping,
+	filterOptions,
+	matchesFilter,
+	mergeUpdate,
+	StatusFilter,
+} from './cr-list.component';
 import { SessionService } from '../../session/session.service';
 import { CrApiService } from '../../api/cr-api.service';
 import { details, summaries, users } from '../../api/fixtures';
-import { ReqUser } from '../../models/cr.models';
+import { CrSummary, ReqUser } from '../../models/cr.models';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -57,6 +66,114 @@ describe('filterByStatus', () => {
 
 	it('returns no rows when nothing matches', () => {
 		expect(filterByStatus(rows, 'REJECTED')).toEqual([]);
+	});
+});
+
+describe('filterKeeping', () => {
+	const rows = summaries.filter((s) => s.orgCode === 'org-alpha');
+
+	it('keeps the given row even when its status does not match, in list order', () => {
+		expect(filterKeeping(rows, 'DRAFT', 'CR-1').map((r) => r.id)).toEqual(['CR-1', 'CR-3']);
+	});
+
+	it('behaves like filterByStatus when there is no row to keep, or it already matches', () => {
+		expect(filterKeeping(rows, 'DRAFT', null).map((r) => r.id)).toEqual(['CR-3']);
+		expect(filterKeeping(rows, 'DRAFT', 'CR-3').map((r) => r.id)).toEqual(['CR-3']);
+		expect(filterKeeping(rows, 'ALL', 'CR-2').map((r) => r.id)).toEqual(['CR-1', 'CR-2', 'CR-3']);
+	});
+
+	it('ignores an id that is not in the rows', () => {
+		expect(filterKeeping(rows, 'REJECTED', 'CR-404')).toEqual([]);
+	});
+});
+
+describe('matchesFilter', () => {
+	it('matches every row for ALL and only the same status otherwise', () => {
+		expect(matchesFilter(summaries[0], 'ALL')).toBe(true);
+		expect(matchesFilter(summaries[0], 'PENDING_APPROVAL')).toBe(true);
+		expect(matchesFilter(summaries[0], 'APPROVED')).toBe(false);
+	});
+});
+
+describe('CrListComponent keeps the selected row visible when its status leaves the filter', () => {
+	const el = (fixture: ComponentFixture<CrListComponent>): HTMLElement => fixture.nativeElement;
+	const renderedIds = (fixture: ComponentFixture<CrListComponent>): string[] =>
+		Array.from(el(fixture).querySelectorAll('.cr-list__row')).map((row) => (row.querySelector('td')?.textContent ?? '').trim());
+	const chooseStatus = (fixture: ComponentFixture<CrListComponent>, status: string): void => {
+		const select = el(fixture).querySelector('.cr-list__filter') as HTMLSelectElement;
+		select.value = status;
+		select.dispatchEvent(new Event('change'));
+		fixture.detectChanges();
+	};
+	const approvedCr1 = { ...details['CR-1'], status: 'APPROVED' as const, updatedAt: '2026-04-01T00:00:00.000Z' };
+
+	/** Filtered to Pending approval with CR-1 selected, then CR-1 is approved. */
+	async function approveWhileFiltered(): Promise<ComponentFixture<CrListComponent>> {
+		const fixture = await render(users.approver);
+		fixture.componentInstance.selectedId = 'CR-1';
+		chooseStatus(fixture, 'PENDING_APPROVAL');
+		fixture.componentInstance.applyUpdate(approvedCr1);
+		fixture.detectChanges();
+		return fixture;
+	}
+
+	it('keeps the approved CR-1 listed, selected, with a "Doesn\'t match the filter" note tied to its button', async () => {
+		const fixture = await approveWhileFiltered();
+		expect(renderedIds(fixture)).toEqual(['CR-1']);
+		const row = el(fixture).querySelector('.cr-list__row') as HTMLElement;
+		expect(row.classList).toContain('cr-list__row--selected');
+		expect(row.querySelector('.cr-status')?.textContent?.trim()).toBe('Approved');
+		const note = row.querySelector('.cr-list__off-filter');
+		expect(note?.textContent?.trim()).toBe("Doesn't match the filter");
+		expect(row.querySelector('.cr-list__open')?.getAttribute('aria-describedby')).toBe(note?.id);
+	});
+
+	it('still says nothing matches the filter, above the kept row', async () => {
+		const fixture = await approveWhileFiltered();
+		expect(el(fixture).querySelector('.cr-list__filtered-empty')?.textContent).toContain('“Pending approval”');
+		expect(el(fixture).querySelector('.cr-list__table')).not.toBeNull();
+	});
+
+	it('shows no note on rows that match the filter', async () => {
+		const fixture = await render(users.approver);
+		fixture.componentInstance.selectedId = 'CR-1';
+		chooseStatus(fixture, 'PENDING_APPROVAL');
+		expect(el(fixture).querySelector('.cr-list__off-filter')).toBeNull();
+		expect(el(fixture).querySelector('.cr-list__open')?.getAttribute('aria-describedby')).toBeNull();
+	});
+
+	it('drops the kept row once the selection is cleared', async () => {
+		const fixture = await approveWhileFiltered();
+		fixture.componentInstance.selectedId = null;
+		fixture.detectChanges();
+		expect(renderedIds(fixture)).toEqual([]);
+		expect(el(fixture).querySelector('.cr-list__table')).toBeNull();
+	});
+
+	it('applies a newly chosen filter normally, the selected row included', async () => {
+		const fixture = await approveWhileFiltered();
+		chooseStatus(fixture, 'DRAFT');
+		expect(renderedIds(fixture)).toEqual(['CR-3']);
+		chooseStatus(fixture, 'PENDING_APPROVAL');
+		expect(renderedIds(fixture)).toEqual([]);
+	});
+
+	it('does not bring back a selected row that the filter already hid', async () => {
+		const fixture = await render(users.approver);
+		fixture.componentInstance.selectedId = 'CR-1';
+		chooseStatus(fixture, 'DRAFT'); // CR-1 hidden while still selected
+		fixture.componentInstance.applyUpdate(approvedCr1);
+		fixture.detectChanges();
+		expect(renderedIds(fixture)).toEqual(['CR-3']);
+	});
+
+	it('keeps other rows that leave the filter hidden', async () => {
+		const fixture = await render(users.approver);
+		fixture.componentInstance.selectedId = 'CR-3';
+		chooseStatus(fixture, 'PENDING_APPROVAL');
+		fixture.componentInstance.applyUpdate(approvedCr1); // CR-1 is not the selected row
+		fixture.detectChanges();
+		expect(renderedIds(fixture)).toEqual([]);
 	});
 });
 
@@ -243,8 +360,8 @@ describe('CrListComponent row presentation and selection', () => {
 		const fixture = await render(users.approver);
 		const options = Array.from(fixture.nativeElement.querySelectorAll('.cr-list__filter option') as NodeListOf<HTMLOptionElement>);
 		const pending = options.find((o) => o.value === 'PENDING_APPROVAL');
-		expect(pending?.textContent?.trim()).toBe('Pending approval');
-		expect(options[0].textContent?.trim()).toBe('All');
+		expect(pending?.textContent?.trim()).toBe('Pending approval (1)');
+		expect(options[0].textContent?.trim()).toBe('All (3)');
 	});
 
 	it('formats each delta with currency and sign', async () => {
@@ -372,5 +489,177 @@ describe('CrListComponent applyUpdate', () => {
 		fixture.detectChanges();
 
 		expect(rowStatus(fixture, 'CR-1')).toBe('Approved'); // not the stale Pending approval from the load
+	});
+});
+
+describe('countByFilter and filterOptions', () => {
+	const filters: StatusFilter[] = ['ALL', 'PENDING_APPROVAL', 'APPLIED', 'REJECTED'];
+	const rows = summaries.filter((s) => s.orgCode === 'org-alpha');
+
+	it('counts every row for ALL and each status separately, with 0 for statuses that have none', () => {
+		expect(countByFilter(rows, filters)).toEqual({ ALL: 3, PENDING_APPROVAL: 1, APPLIED: 1, REJECTED: 0 });
+	});
+
+	it('appends the count to each label when there are counts', () => {
+		expect(filterOptions(filters, countByFilter(rows, filters)).map((o) => o.label)).toEqual([
+			'All (3)',
+			'Pending approval (1)',
+			'Applied (1)',
+			'Rejected (0)',
+		]);
+	});
+
+	it('shows plain labels without counts, and keeps the raw value', () => {
+		expect(filterOptions(filters, null)).toEqual([
+			{ value: 'ALL', label: 'All' },
+			{ value: 'PENDING_APPROVAL', label: 'Pending approval' },
+			{ value: 'APPLIED', label: 'Applied' },
+			{ value: 'REJECTED', label: 'Rejected' },
+		]);
+	});
+});
+
+describe('CrListComponent filter counts', () => {
+	const optionText = (fixture: ComponentFixture<CrListComponent>, value: string): string | undefined =>
+		Array.from(fixture.nativeElement.querySelectorAll('.cr-list__filter option') as NodeListOf<HTMLOptionElement>)
+			.find((o) => o.value === value)
+			?.textContent?.trim();
+
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	it('shows how many rows each status has, counted from the loaded rows', async () => {
+		const fixture = await render(users.approver);
+		expect(optionText(fixture, 'ALL')).toBe('All (3)');
+		expect(optionText(fixture, 'DRAFT')).toBe('Draft (1)');
+		expect(optionText(fixture, 'APPROVED')).toBe('Approved (0)');
+	});
+
+	it('updates the counts when a row changes status', async () => {
+		const fixture = await render(users.approver);
+		fixture.componentInstance.applyUpdate({ ...details['CR-1'], status: 'APPROVED', updatedAt: '2026-04-01T00:00:00.000Z' });
+		fixture.detectChanges();
+		expect(optionText(fixture, 'PENDING_APPROVAL')).toBe('Pending approval (0)');
+		expect(optionText(fixture, 'APPROVED')).toBe('Approved (1)');
+		expect(optionText(fixture, 'ALL')).toBe('All (3)');
+	});
+
+	it('shows no counts while the list is loading, instead of a misleading (0)', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrListComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		TestBed.inject(CrApiService).latencyMs = 1000;
+		jest.useFakeTimers();
+		const fixture = TestBed.createComponent(CrListComponent);
+		fixture.detectChanges();
+		expect(optionText(fixture, 'ALL')).toBe('All');
+		await jest.advanceTimersByTimeAsync(1000);
+		fixture.detectChanges();
+		expect(optionText(fixture, 'ALL')).toBe('All (3)');
+	});
+
+	it('keeps the chosen option selected when the counts change', async () => {
+		const fixture = await render(users.approver);
+		const select = fixture.nativeElement.querySelector('.cr-list__filter') as HTMLSelectElement;
+		select.value = 'PENDING_APPROVAL';
+		select.dispatchEvent(new Event('change'));
+		fixture.detectChanges();
+		fixture.componentInstance.applyUpdate({ ...details['CR-1'], status: 'APPROVED', updatedAt: '2026-04-01T00:00:00.000Z' });
+		fixture.detectChanges();
+		expect(select.value).toBe('PENDING_APPROVAL');
+	});
+});
+
+describe('CrListComponent Refresh', () => {
+	const el = (fixture: ComponentFixture<CrListComponent>): HTMLElement => fixture.nativeElement;
+	const refreshBtn = (fixture: ComponentFixture<CrListComponent>) =>
+		el(fixture).querySelector('button[aria-label="Refresh change requests"]') as HTMLButtonElement;
+
+	it('is a real button named "Refresh change requests"', async () => {
+		const fixture = await render(users.approver);
+		expect(refreshBtn(fixture).type).toBe('button');
+		expect(refreshBtn(fixture).textContent?.trim()).toBe('Refresh');
+		expect(refreshBtn(fixture).disabled).toBe(false);
+	});
+
+	it('reloads the list through the loading state, keeping the selection and the filter', async () => {
+		const fixture = await render(users.approver);
+		fixture.componentInstance.selectedId = 'CR-2';
+		const select = el(fixture).querySelector('.cr-list__filter') as HTMLSelectElement;
+		select.value = 'APPLIED';
+		select.dispatchEvent(new Event('change'));
+		fixture.detectChanges();
+		const listSpy = jest.spyOn(TestBed.inject(CrApiService), 'listChangeRequests');
+
+		refreshBtn(fixture).click();
+		fixture.detectChanges();
+		expect(listSpy).toHaveBeenCalledTimes(1);
+		expect(el(fixture).querySelector('.cr-list__loading')).not.toBeNull();
+		expect(refreshBtn(fixture).disabled).toBe(true);
+
+		await flush();
+		fixture.detectChanges();
+		const rows = Array.from(el(fixture).querySelectorAll('.cr-list__row'));
+		expect(rows.map((r) => r.querySelector('td')?.textContent?.trim())).toEqual(['CR-2']);
+		expect(rows[0].classList).toContain('cr-list__row--selected');
+		expect(select.value).toBe('APPLIED');
+		expect(refreshBtn(fixture).disabled).toBe(false);
+	});
+
+	it('does not start a second load while one is in flight', async () => {
+		const fixture = await render(users.approver);
+		const listSpy = jest.spyOn(TestBed.inject(CrApiService), 'listChangeRequests');
+		const first = fixture.componentInstance.refresh();
+		const second = fixture.componentInstance.refresh(); // a double click, or a direct call
+		await Promise.all([first, second]);
+		expect(listSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('shows the error state when the refresh fails, and Retry recovers', async () => {
+		const fixture = await render(users.approver);
+		TestBed.inject(CrApiService).failNext = true;
+		refreshBtn(fixture).click();
+		await flush();
+		fixture.detectChanges();
+		expect(el(fixture).querySelector('.cr-list__error')?.textContent).toContain('Network error');
+		expect(refreshBtn(fixture).disabled).toBe(false);
+
+		(el(fixture).querySelector('.cr-list__retry') as HTMLButtonElement).click();
+		await flush();
+		fixture.detectChanges();
+		expect(el(fixture).querySelectorAll('.cr-list__row').length).toBe(3);
+	});
+
+	it('puts keyboard focus back on Refresh after it reloads, if focus was lost', async () => {
+		const fixture = await render(users.approver);
+		(document.activeElement as HTMLElement | null)?.blur(); // a disabled button drops focus to <body> in browsers
+		await fixture.componentInstance.refresh();
+		fixture.detectChanges();
+		expect(document.activeElement).toBe(refreshBtn(fixture));
+	});
+
+	it('ignores a slower, older load that resolves after a newer one (stale response guard)', async () => {
+		const fixture = await render(users.approver);
+		const api = TestBed.inject(CrApiService);
+		let resolveOld: (rows: CrSummary[]) => void = () => undefined;
+		const oldRows = summaries.filter((s) => s.orgCode === 'org-alpha');
+		jest
+			.spyOn(api, 'listChangeRequests')
+			.mockImplementationOnce(() => new Promise<CrSummary[]>((resolve) => (resolveOld = resolve)))
+			.mockResolvedValueOnce([oldRows[0]]);
+
+		const older = fixture.componentInstance.load();
+		const newer = fixture.componentInstance.load();
+		await newer;
+		resolveOld(oldRows); // the older response arrives last
+		await older;
+		fixture.detectChanges();
+
+		expect(Array.from(el(fixture).querySelectorAll('.cr-list__row')).map((r) => r.querySelector('td')?.textContent?.trim())).toEqual([
+			'CR-1',
+		]);
 	});
 });

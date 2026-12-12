@@ -104,6 +104,17 @@ export function rejectReasonError(errors: Record<string, unknown> | null): strin
 	return null;
 }
 
+/** Neutral hint under an untouched, blank reason: it explains why Reject is disabled before any error shows. */
+export const REJECT_REASON_HINT = 'Enter a reason to reject.';
+
+/**
+ * The hint for the reason field, or null. Shown while the reason is blank (empty or whitespace only)
+ * and the field was not touched yet; once touched, the error message takes over. Pure.
+ */
+export function rejectReasonHint(value: string, touched: boolean): string | null {
+	return !touched && value.trim() === '' ? REJECT_REASON_HINT : null;
+}
+
 /** True while kind is the action in flight (not the other one): its button shows a spinner and busy label. */
 export function isActionBusy(kind: ActionKind, state: ActionState): boolean {
 	return state.status === 'submitting' && state.kind === kind;

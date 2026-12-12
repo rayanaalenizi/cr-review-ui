@@ -1,12 +1,39 @@
 <section class="cr-list card" [attr.aria-busy]="state.status === 'loading'">
 	<header class="cr-list__header">
 		<h2 #heading class="cr-list__heading" tabindex="-1">Change Requests</h2>
-		<label class="cr-list__filter-field">
-			<span class="cr-list__filter-label">Status</span>
-			<select #statusSelect class="cr-list__filter" (change)="onFilterChange($any($event.target).value)">
-				<option *ngFor="let s of statuses" [value]="s" [selected]="s === statusFilter">{{ filterLabel(s) }}</option>
-			</select>
-		</label>
+		<div class="cr-list__tools">
+			<label class="cr-list__filter-field">
+				<span class="cr-list__filter-label">Status</span>
+				<select #statusSelect class="cr-list__filter" (change)="onFilterChange($any($event.target).value)">
+					<option *ngFor="let o of options; trackBy: trackByValue" [value]="o.value" [selected]="o.value === statusFilter">{{ o.label }}</option>
+				</select>
+			</label>
+			<!-- Icon + word; the accessible name says what is refreshed and starts with the visible word. -->
+			<button
+				#refreshBtn
+				type="button"
+				class="cr-list__refresh-all btn btn--sm"
+				aria-label="Refresh change requests"
+				[disabled]="isLoading"
+				(click)="refresh()"
+			>
+				<svg
+					class="cr-list__refresh-icon"
+					aria-hidden="true"
+					focusable="false"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path d="M21 12a9 9 0 1 1-2.64-6.36" />
+					<path d="M21 3v6h-6" />
+				</svg>
+				<span class="cr-list__refresh-text">Refresh</span>
+			</button>
+		</div>
 	</header>
 
 	<ng-container *ngIf="state.status === 'loading'">
@@ -62,7 +89,8 @@
 		<button type="button" class="cr-list__clear-filter btn" (click)="clearFilter()">Clear filter</button>
 	</div>
 
-	<table *ngIf="state.status === 'loaded' && !isFilteredEmpty" class="cr-list__table">
+	<!-- Also shown under the filtered-empty message when the only row left is the selected one (kept visible). -->
+	<table *ngIf="state.status === 'loaded' && visibleRows.length" class="cr-list__table">
 		<thead>
 			<tr>
 				<th scope="col">ID</th>
@@ -82,13 +110,20 @@
 			>
 				<td class="cr-list__id">{{ cr.id }}</td>
 				<td class="cr-list__title">
-					<button type="button" class="cr-list__open" [attr.aria-current]="cr.id === selectedId ? 'true' : null">
+					<button
+						type="button"
+						class="cr-list__open"
+						[attr.aria-current]="cr.id === selectedId ? 'true' : null"
+						[attr.aria-describedby]="isOutsideFilter(cr) ? 'cr-list-off-filter-' + cr.id : null"
+					>
 						<!-- Codes such as "SKU-B" stay on one line; browsers would otherwise wrap after the hyphen. -->
 						<ng-container *ngFor="let part of cr.title | keepTogether"
 							><span *ngIf="part.keep; else plain" class="nowrap">{{ part.text }}</span
 							><ng-template #plain>{{ part.text }}</ng-template></ng-container
 						>
 					</button>
+					<!-- The selected row stays listed after its status changed under the filter; say why it is here. -->
+					<span *ngIf="isOutsideFilter(cr)" [id]="'cr-list-off-filter-' + cr.id" class="cr-list__off-filter">Doesn't match the filter</span>
 				</td>
 				<td>
 					<!-- One text run, so the pill reads "Pending approval" everywhere; a very narrow card

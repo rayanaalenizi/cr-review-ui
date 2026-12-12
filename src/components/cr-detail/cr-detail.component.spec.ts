@@ -474,7 +474,7 @@ describe('CrDetailComponent diff, totals and timeline', () => {
 		await flush();
 		fixture.detectChanges();
 
-		const skuB = diffRows(fixture)[1];
+		const skuB = diffRows(fixture).find((row) => text(row.querySelector('.cr-diff__sku')) === 'SKU-B') as HTMLElement;
 		expect(skuB.querySelector('.cr-diff__after .cr-diff__price')?.classList).toContain('cr-diff__field--changed');
 		expect(Array.from(skuB.querySelectorAll('.cr-diff__sr-change')).map(text)).toEqual([
 			'Unit price changed from USD 100.00 to USD 120.00.',
@@ -508,6 +508,38 @@ describe('CrDetailComponent diff, totals and timeline', () => {
 		expect(text(el(fixture).querySelector('.cr-detail__totals'))).toBe('USD 8,000.00 → USD 8,500.00 (Δ +USD 500.00)');
 		expect(text(el(fixture).querySelector('.cr-diff__baseline-total'))).toBe('USD 8,000.00');
 		expect(text(el(fixture).querySelector('.cr-diff__proposed-total'))).toBe('USD 8,500.00');
+	});
+
+	it("shows each line's signed difference, and the total difference in the totals row", async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const deltas = diffRows(fixture).map((r) => text(r.querySelector('.cr-diff__line-delta')));
+		expect(deltas).toEqual(['+USD 500.00', 'USD 0.00']);
+		expect(diffRows(fixture).map((r) => r.querySelector('.cr-diff__line-delta')?.getAttribute('data-sign'))).toEqual(['up', 'zero']);
+		expect(text(el(fixture).querySelector('.cr-diff__delta-total'))).toBe('+USD 500.00');
+		expect(el(fixture).querySelector('.cr-diff__line-delta')?.getAttribute('data-label')).toBe('Difference');
+	});
+
+	it('shows the full line total as the difference of an added or removed line', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrDetailComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		const cr1 = details['CR-1'];
+		const swapped: CrDetail = {
+			...cr1,
+			proposedLineItems: [cr1.proposedLineItems[0], { sku: 'SKU-N', description: 'New', quantity: 2, unitPrice: 75 }],
+		};
+		jest.spyOn(TestBed.inject(CrApiService), 'getChangeRequest').mockResolvedValue(swapped);
+		const fixture = TestBed.createComponent(CrDetailComponent);
+		fixture.componentInstance.id = 'CR-1';
+		fixture.detectChanges();
+		await flush();
+		fixture.detectChanges();
+
+		const bySku = (sku: string) => diffRows(fixture).find((r) => text(r.querySelector('.cr-diff__sku')) === sku);
+		expect(text(bySku('SKU-B')?.querySelector('.cr-diff__line-delta'))).toBe('\u2212USD 3,000.00');
+		expect(text(bySku('SKU-N')?.querySelector('.cr-diff__line-delta'))).toBe('+USD 150.00');
 	});
 
 	it('shows an unsigned zero delta for CR-2', async () => {
@@ -591,7 +623,7 @@ describe('CrDetailComponent rejection reason', () => {
 		const fixture = await render(users.approver, 'CR-1');
 		const counter = () => el(fixture).querySelector('#cr-reject-reason-count');
 		expect(text(counter())).toBe('0 / 500 characters');
-		expect(reasonBox(fixture).getAttribute('aria-describedby')).toBe('cr-reject-reason-count');
+		expect(reasonBox(fixture).getAttribute('aria-describedby')).toBe('cr-reject-reason-hint cr-reject-reason-count');
 
 		typeReason(fixture, 'x'.repeat(500));
 		expect(text(counter())).toBe('500 / 500 characters');
@@ -603,6 +635,34 @@ describe('CrDetailComponent rejection reason', () => {
 		expect(counter()?.classList).toContain('cr-actions__reason-count--over');
 		expect(rejectBtn(fixture).disabled).toBe(true);
 		expect(text(reasonError(fixture))).toBe('Keep the reason to 500 characters or fewer.');
+	});
+
+	it('explains why Reject is disabled with a neutral hint tied to the empty, untouched field', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const hint = el(fixture).querySelector('.cr-actions__reason-hint');
+		expect(text(hint)).toBe('Enter a reason to reject.');
+		expect(hint?.id).toBe('cr-reject-reason-hint');
+		expect(hint?.getAttribute('role')).toBeNull(); // not an alert: nothing went wrong yet
+		expect(reasonBox(fixture).getAttribute('aria-describedby')).toContain('cr-reject-reason-hint');
+		expect(rejectBtn(fixture).disabled).toBe(true);
+		expect(reasonError(fixture)).toBeNull();
+	});
+
+	it('keeps the hint for a whitespace-only reason, and drops it once there is text', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		typeReason(fixture, '   ');
+		expect(el(fixture).querySelector('.cr-actions__reason-hint')).not.toBeNull();
+		typeReason(fixture, 'Too expensive');
+		expect(el(fixture).querySelector('.cr-actions__reason-hint')).toBeNull();
+		expect(reasonBox(fixture).getAttribute('aria-describedby')).toBe('cr-reject-reason-count');
+	});
+
+	it('replaces the hint with the error once a blank reason is blurred', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		blurReason(fixture);
+		expect(el(fixture).querySelector('.cr-actions__reason-hint')).toBeNull();
+		expect(text(reasonError(fixture))).toBe('Enter a reason for rejecting this change request.');
+		expect(reasonBox(fixture).getAttribute('aria-describedby')).toBe('cr-reject-reason-error cr-reject-reason-count');
 	});
 
 	it('clears the reason and its error state after a successful reject', async () => {
@@ -1025,7 +1085,7 @@ describe('CrDetailComponent presentation', () => {
 		const labels = (selector: string) => Array.from(el(fixture).querySelectorAll(selector)).map((c) => c.getAttribute('data-label'));
 		expect(labels('.cr-diff__before')).toEqual(['Before', 'Before']);
 		expect(labels('.cr-diff__after')).toEqual(['After', 'After']);
-		expect(labels('.cr-diff__totals td')).toEqual(['Before', 'After']);
+		expect(labels('.cr-diff__totals td')).toEqual(['Before', 'After', 'Difference']);
 	});
 
 	it('draws each kind icon as an SVG, not a font glyph (the pencil character read like a "no entry" sign)', async () => {
@@ -1202,5 +1262,140 @@ describe('CrDetailComponent keyboard focus after a decision (QA-010)', () => {
 		} finally {
 			outside.remove();
 		}
+	});
+});
+
+describe('CrDetailComponent diff order and collapsed unchanged lines', () => {
+	const el = (fixture: ComponentFixture<unknown>): HTMLElement => fixture.nativeElement;
+	const text = (node: Element | null | undefined): string => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+	const toggle = (fixture: ComponentFixture<unknown>) => el(fixture).querySelector('.cr-diff__toggle') as HTMLButtonElement | null;
+	const unchangedBody = (fixture: ComponentFixture<unknown>) => el(fixture).querySelector('#cr-diff-unchanged') as HTMLElement;
+	/** SKUs of the rows a user can see: rows inside a hidden tbody are not shown (nor in the accessibility tree). */
+	const shownSkus = (fixture: ComponentFixture<unknown>): string[] =>
+		Array.from(el(fixture).querySelectorAll('.cr-diff__row'))
+			.filter((row) => !row.closest('tbody')?.hidden)
+			.map((row) => text(row.querySelector('.cr-diff__sku')));
+
+	it('collapses the unchanged line of CR-1 behind a "Show 1 unchanged" toggle', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		expect(shownSkus(fixture)).toEqual(['SKU-A']);
+		expect(unchangedBody(fixture).hidden).toBe(true);
+		const button = toggle(fixture);
+		expect(text(button)).toBe('Show 1 unchanged');
+		expect(button?.type).toBe('button');
+		expect(button?.getAttribute('aria-expanded')).toBe('false');
+		expect(button?.getAttribute('aria-controls')).toBe(unchangedBody(fixture).id);
+		expect(text(el(fixture).querySelector('.cr-diff__summary'))).toBe('1 changed, 1 unchanged');
+	});
+
+	it('shows and hides the unchanged lines with the toggle', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		toggle(fixture)?.click();
+		fixture.detectChanges();
+		expect(shownSkus(fixture)).toEqual(['SKU-A', 'SKU-B']);
+		expect(text(toggle(fixture))).toBe('Hide unchanged');
+		expect(toggle(fixture)?.getAttribute('aria-expanded')).toBe('true');
+
+		toggle(fixture)?.click();
+		fixture.detectChanges();
+		expect(shownSkus(fixture)).toEqual(['SKU-A']);
+		expect(text(toggle(fixture))).toBe('Show 1 unchanged');
+	});
+
+	it('shows every row and no toggle when nothing changed (CR-3)', async () => {
+		const fixture = await render(users.approver, 'CR-3');
+		expect(shownSkus(fixture)).toEqual(['SKU-C']);
+		expect(toggle(fixture)).toBeNull();
+	});
+
+	it('shows no toggle when every line changed (CR-2)', async () => {
+		const fixture = await render(users.approver, 'CR-2');
+		expect(shownSkus(fixture)).toEqual(['SKU-B']);
+		expect(toggle(fixture)).toBeNull();
+	});
+
+	it('lists changed, added and removed lines before unchanged ones, keeping their own order', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrDetailComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		const item = (sku: string, quantity = 1) => ({ sku, description: sku, quantity, unitPrice: 10 });
+		const cr: CrDetail = {
+			...details['CR-1'],
+			baselineLineItems: [item('U1'), item('C1'), item('U2'), item('R1')],
+			proposedLineItems: [item('U1'), item('C1', 2), item('U2'), item('A1')],
+		};
+		jest.spyOn(TestBed.inject(CrApiService), 'getChangeRequest').mockResolvedValue(cr);
+		const fixture = TestBed.createComponent(CrDetailComponent);
+		fixture.componentInstance.id = 'CR-1';
+		fixture.detectChanges();
+		await flush();
+		fixture.detectChanges();
+
+		expect(shownSkus(fixture)).toEqual(['C1', 'R1', 'A1']);
+		expect(text(toggle(fixture))).toBe('Show 2 unchanged');
+		toggle(fixture)?.click();
+		fixture.detectChanges();
+		expect(shownSkus(fixture)).toEqual(['C1', 'R1', 'A1', 'U1', 'U2']);
+	});
+
+	it('collapses the unchanged lines again when another CR is opened', async () => {
+		TestBed.configureTestingModule({
+			imports: [HostComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		const host = TestBed.createComponent(HostComponent);
+		host.detectChanges();
+		await flush();
+		host.detectChanges();
+		toggle(host)?.click();
+		host.detectChanges();
+		expect(shownSkus(host)).toEqual(['SKU-A', 'SKU-B']);
+
+		host.componentInstance.id = 'CR-3';
+		host.detectChanges();
+		await flush();
+		host.detectChanges();
+		host.componentInstance.id = 'CR-1';
+		host.detectChanges();
+		await flush();
+		host.detectChanges();
+		expect(shownSkus(host)).toEqual(['SKU-A']);
+		expect(toggle(host)?.getAttribute('aria-expanded')).toBe('false');
+	});
+});
+
+describe('CrDetailComponent server totals check', () => {
+	const text = (node: Element | null | undefined): string => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+	it('shows no warning when the totals agree (CR-1)', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		expect(fixture.nativeElement.querySelector('.cr-detail__totals-warning')).toBeNull();
+	});
+
+	it('shows a warning callout next to the totals when the server totals disagree with the line items', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrDetailComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		const mismatched: CrDetail = { ...details['CR-1'], baselineTotal: 7000, newTotal: 9000 };
+		jest.spyOn(TestBed.inject(CrApiService), 'getChangeRequest').mockResolvedValue(mismatched);
+		const fixture = TestBed.createComponent(CrDetailComponent);
+		fixture.componentInstance.id = 'CR-1';
+		fixture.detectChanges();
+		await flush();
+		fixture.detectChanges();
+
+		const el: HTMLElement = fixture.nativeElement;
+		const warning = el.querySelector('.cr-detail__header .cr-detail__totals-warning');
+		expect(warning?.getAttribute('data-tone')).toBe('warning');
+		expect(text(warning)).toBe(
+			"The totals from the server (before USD 7,000.00, after USD 9,000.00) don't match the line items " +
+				'(before USD 8,000.00, after USD 8,500.00). The figures shown are calculated from the line items.',
+		);
+		expect(text(el.querySelector('.cr-detail__totals'))).toBe('USD 8,000.00 → USD 8,500.00 (Δ +USD 500.00)');
 	});
 });
