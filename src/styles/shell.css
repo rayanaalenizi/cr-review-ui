@@ -11,7 +11,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-3) var(--space-6);
-	max-width: 1320px;
+	max-width: var(--layout-max-width);
 	margin: 0 auto;
 	padding: var(--space-3) var(--space-6);
 	color: var(--header-fg);
@@ -74,7 +74,7 @@
 	align-items: center;
 	justify-content: flex-end;
 	gap: var(--space-2) var(--space-5);
-	max-width: 1320px;
+	max-width: var(--layout-max-width);
 	margin: 0 auto;
 	padding: var(--space-2) var(--space-6);
 	border: 0;
@@ -115,7 +115,7 @@
 	/* The list grows from 400px to 500px on wide screens; the detail takes the rest. */
 	grid-template-columns: minmax(0, clamp(400px, 34vw, 500px)) minmax(0, 1fr);
 	gap: var(--space-6);
-	max-width: 1320px;
+	max-width: var(--layout-max-width);
 	margin: 0 auto;
 	padding: var(--space-6);
 	align-items: start;

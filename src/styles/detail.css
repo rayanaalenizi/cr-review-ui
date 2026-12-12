@@ -501,6 +501,54 @@ ins.cr-diff__field--changed {
 	}
 }
 
+/*
+ * ---------- A wide detail pane: the decision panel in a sticky side column ----------
+ * When the pane has room for the diff table AND a side column (very wide screens), the decision panel
+ * moves next to the diff and stays in view (position: sticky) while a long diff scrolls. The timeline
+ * goes under the diff, so the sticky panel never slides over other content. DOM and tab order are
+ * unchanged (header, diff, decision, timeline); only the placement changes. Narrower panes keep the
+ * stacked layout above. The panel is only sticky when the viewport is tall enough to show all of it.
+ * No transitions are involved, so nothing moves under prefers-reduced-motion.
+ */
+app-cr-detail {
+	container: cr-detail / inline-size;
+}
+@container cr-detail (min-width: 58rem) {
+	.cr-detail {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(18rem, 21rem);
+		align-items: start;
+		gap: var(--space-5);
+	}
+	/* Loading, error, header: full width. */
+	.cr-detail > * {
+		grid-column: 1 / -1;
+	}
+	.cr-detail__columns {
+		display: contents;
+	}
+	.cr-detail .cr-diff {
+		grid-column: 1;
+		grid-row: 2;
+	}
+	.cr-detail .cr-timeline {
+		grid-column: 1;
+		grid-row: 3;
+	}
+	.cr-detail .cr-actions {
+		grid-column: 2;
+		grid-row: 2 / span 2;
+	}
+}
+@media (min-height: 40rem) {
+	@container cr-detail (min-width: 58rem) {
+		.cr-detail .cr-actions {
+			position: sticky;
+			top: var(--space-6);
+		}
+	}
+}
+
 /* ---------- Timeline ---------- */
 .cr-timeline__list {
 	margin: 0;
