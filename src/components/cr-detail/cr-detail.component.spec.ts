@@ -490,6 +490,14 @@ describe('CrDetailComponent diff, totals and timeline', () => {
 		expect(text(row.querySelector('.cr-diff__description ins'))).toBe('Widget B (new supplier)');
 	});
 
+	it('hides the decorative arrows from screen readers and says "changed to" in words', async () => {
+		const fixture = await render(users.approver, 'CR-2');
+		const arrows = Array.from(el(fixture).querySelectorAll('.cr-stat__arrow, .cr-diff__arrow'));
+		expect(arrows.length).toBe(2);
+		arrows.forEach((arrow) => expect(arrow.getAttribute('aria-hidden')).toBe('true'));
+		expect(text(el(fixture).querySelector('.cr-diff__description .visually-hidden'))).toBe('changed to');
+	});
+
 	it('renders CR-3 as a single unchanged line', async () => {
 		const fixture = await render(users.approver, 'CR-3');
 		expect(diffRows(fixture).map((r) => r.getAttribute('data-kind'))).toEqual(['unchanged']);

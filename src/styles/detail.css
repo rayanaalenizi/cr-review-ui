@@ -677,7 +677,7 @@ ins.cr-diff__field--changed {
 		padding: 0 var(--space-4);
 	}
 	.cr-stat__arrow {
-		display: none; /* the stat labels (Before, After) already say it; the arrow text stays for screen readers */
+		display: none; /* the stat labels (Before, After) already say it; screen readers skip it anyway (aria-hidden) */
 	}
 	.cr-actions__approve,
 	.cr-actions__reject-btn {
