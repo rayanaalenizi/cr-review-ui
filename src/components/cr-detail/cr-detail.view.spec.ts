@@ -7,6 +7,7 @@ import {
 	orderDiffRows,
 	sortTimeline,
 	splitDiffRows,
+	totalsMismatchWarning,
 	unchangedToggleLabel,
 } from './cr-detail.view';
 import { details } from '../../api/fixtures';
@@ -203,5 +204,33 @@ describe('unchangedToggleLabel', () => {
 	it('names the count while collapsed, and offers to hide once shown', () => {
 		expect(unchangedToggleLabel(3, false)).toBe('Show 3 unchanged');
 		expect(unchangedToggleLabel(3, true)).toBe('Hide unchanged');
+	});
+});
+
+describe('totalsMismatchWarning', () => {
+	it('is null when the server totals match the line items, to the cent', () => {
+		expect(totalsMismatchWarning({ baseline: 8000, proposed: 8500 }, { baseline: 8000, proposed: 8500 }, 'USD')).toBeNull();
+		expect(totalsMismatchWarning({ baseline: 0.1 + 0.2, proposed: 1 }, { baseline: 0.3, proposed: 1 }, 'USD')).toBeNull();
+	});
+
+	it('names both pairs of totals when either one differs', () => {
+		expect(totalsMismatchWarning({ baseline: 8000, proposed: 8600 }, { baseline: 8000, proposed: 8500 }, 'USD')).toBe(
+			"The totals from the server (before USD 8,000.00, after USD 8,600.00) don't match the line items " +
+				'(before USD 8,000.00, after USD 8,500.00). The figures shown are calculated from the line items.',
+		);
+		expect(totalsMismatchWarning({ baseline: 7999.99, proposed: 8500 }, { baseline: 8000, proposed: 8500 }, 'USD')).not.toBeNull();
+	});
+});
+
+describe('buildDetailView totals warning', () => {
+	it('has no warning for the fixtures, whose totals agree with their line items', () => {
+		['CR-1', 'CR-2', 'CR-3', 'CR-9'].forEach((id) => expect(buildDetailView(copy(details[id])).totalsWarning).toBeNull());
+	});
+
+	it('warns when the response totals disagree, and still shows the line-item totals', () => {
+		const cr = { ...copy(details['CR-1']), newTotal: 9000 };
+		const view = buildDetailView(cr);
+		expect(view.totalsWarning).toContain('(before USD 8,000.00, after USD 9,000.00)');
+		expect(view.proposedTotal).toBe(8500);
 	});
 });

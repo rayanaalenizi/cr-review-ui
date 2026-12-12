@@ -135,6 +135,10 @@
 	color: var(--delta-zero-fg);
 }
 
+.cr-detail__totals-warning {
+	margin-top: var(--space-3);
+}
+
 /* ---------- Diff table ---------- */
 .cr-diff {
 	container: cr-diff / inline-size;

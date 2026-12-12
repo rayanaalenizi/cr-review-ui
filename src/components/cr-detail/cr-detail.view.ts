@@ -1,5 +1,5 @@
 import { CrDetail, LineItem, TimelineEntry } from '../../models/cr.models';
-import { round2 } from '../../common/money.util';
+import { formatMoney, round2 } from '../../common/money.util';
 import { computeDiff, DiffKind, DiffRow, LineItemField } from '../diff.util';
 
 /** A diff row plus what the template needs: line totals and a per-field "changed" flag. */
@@ -37,6 +37,8 @@ export interface CrDetailView {
 	timeline: TimelineItemView[];
 	/** One line about the diff, e.g. '1 changed, 1 unchanged'. */
 	diffSummary: string;
+	/** A warning when the API's baselineTotal/newTotal disagree with the line items, or null when they agree. */
+	totalsWarning: string | null;
 }
 
 /** Badge text and icon per kind of change. The icon is decoration: the text always says it. */
@@ -114,6 +116,27 @@ export function orderDiffRows<T extends Pick<DiffRow, 'kind'>>(rows: readonly T[
 	return [...changed, ...unchanged];
 }
 
+/** Totals as the server sent them and as calculated from the line items. */
+export interface TotalsPair {
+	baseline: number;
+	proposed: number;
+}
+
+/**
+ * The warning shown when the server's totals and the line-item totals differ by a cent or more, or
+ * null when they agree. Pure. The page always shows the line-item figures (decision D5); this tells
+ * the reviewer that the server disagrees instead of hiding it.
+ */
+export function totalsMismatchWarning(server: TotalsPair, computed: TotalsPair, currency: string): string | null {
+	const same = round2(server.baseline) === round2(computed.baseline) && round2(server.proposed) === round2(computed.proposed);
+	if (same) return null;
+	const pair = (t: TotalsPair) => `before ${formatMoney(t.baseline, currency)}, after ${formatMoney(t.proposed, currency)}`;
+	return (
+		`The totals from the server (${pair(server)}) don't match the line items (${pair(computed)}). ` +
+		'The figures shown are calculated from the line items.'
+	);
+}
+
 /** Text of the button that shows or hides the unchanged lines: 'Show 2 unchanged' or 'Hide unchanged'. Pure. */
 export function unchangedToggleLabel(count: number, shown: boolean): string {
 	return shown ? 'Hide unchanged' : `Show ${count} unchanged`;
@@ -155,7 +178,8 @@ function toRowView(row: DiffRow): DiffRowView {
  * mutation. Called once per load, so change detection reuses the same arrays and objects instead of
  * rebuilding them (and the DOM rows) on every pass.
  *
- * Totals and delta are computed from the line items (decision D5), not copied from the response.
+ * Totals and delta are computed from the line items (decision D5), not copied from the response;
+ * when the response's own totals disagree, `totalsWarning` says so.
  */
 export function buildDetailView(cr: CrDetail): CrDetailView {
 	const baselineTotal = lineItemsTotal(cr.baselineLineItems);
@@ -172,6 +196,11 @@ export function buildDetailView(cr: CrDetail): CrDetailView {
 		baselineTotal,
 		proposedTotal,
 		delta: round2(proposedTotal - baselineTotal),
+		totalsWarning: totalsMismatchWarning(
+			{ baseline: cr.baselineTotal, proposed: cr.newTotal },
+			{ baseline: baselineTotal, proposed: proposedTotal },
+			cr.currency,
+		),
 		timeline: sortTimeline(cr.audit).map((entry) => ({ ...entry, label: actionLabel(entry.action) })),
 	};
 }

@@ -55,6 +55,8 @@
 					><span class="visually-hidden"> (</span>Δ {{ fmtSigned(v.delta) }}<span class="visually-hidden">)</span></strong
 				>
 			</p>
+			<!-- The server's own totals disagree with its line items: say so next to the figures, which come from the line items. -->
+			<p *ngIf="v.totalsWarning as warning" class="cr-detail__totals-warning callout" data-tone="warning">{{ warning }}</p>
 		</header>
 
 		<!-- Diff / preview panel -->

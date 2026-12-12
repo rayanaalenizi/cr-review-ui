@@ -1366,3 +1366,36 @@ describe('CrDetailComponent diff order and collapsed unchanged lines', () => {
 		expect(toggle(host)?.getAttribute('aria-expanded')).toBe('false');
 	});
 });
+
+describe('CrDetailComponent server totals check', () => {
+	const text = (node: Element | null | undefined): string => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+	it('shows no warning when the totals agree (CR-1)', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		expect(fixture.nativeElement.querySelector('.cr-detail__totals-warning')).toBeNull();
+	});
+
+	it('shows a warning callout next to the totals when the server totals disagree with the line items', async () => {
+		TestBed.configureTestingModule({
+			imports: [CrDetailComponent],
+			providers: [{ provide: SessionService, useValue: { user: users.approver } }],
+		});
+		await TestBed.compileComponents();
+		const mismatched: CrDetail = { ...details['CR-1'], baselineTotal: 7000, newTotal: 9000 };
+		jest.spyOn(TestBed.inject(CrApiService), 'getChangeRequest').mockResolvedValue(mismatched);
+		const fixture = TestBed.createComponent(CrDetailComponent);
+		fixture.componentInstance.id = 'CR-1';
+		fixture.detectChanges();
+		await flush();
+		fixture.detectChanges();
+
+		const el: HTMLElement = fixture.nativeElement;
+		const warning = el.querySelector('.cr-detail__header .cr-detail__totals-warning');
+		expect(warning?.getAttribute('data-tone')).toBe('warning');
+		expect(text(warning)).toBe(
+			"The totals from the server (before USD 7,000.00, after USD 9,000.00) don't match the line items " +
+				'(before USD 8,000.00, after USD 8,500.00). The figures shown are calculated from the line items.',
+		);
+		expect(text(el.querySelector('.cr-detail__totals'))).toBe('USD 8,000.00 → USD 8,500.00 (Δ +USD 500.00)');
+	});
+});
