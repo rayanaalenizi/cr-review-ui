@@ -33,6 +33,7 @@ import {
 	reconcileOutcome,
 	REJECT_REASON_MAX,
 	rejectReasonError,
+	rejectReasonHint,
 	actionUnavailableReason,
 	UNCONFIRMED_MESSAGE,
 } from './cr-detail.actions';
@@ -334,9 +335,15 @@ export class CrDetailComponent implements OnInit, OnChanges, AfterViewChecked {
 		return control.touched && control.invalid ? rejectReasonError(control.errors) : null;
 	}
 
-	/** Ids of the texts that describe the reason field: the error (when shown) and the character counter. */
+	/** "Enter a reason to reject." under a blank, untouched reason: says why Reject is disabled, without an error tone. */
+	get reasonHint(): string | null {
+		return rejectReasonHint(this.rejectControl.value, this.rejectControl.touched);
+	}
+
+	/** Ids of the texts that describe the reason field: the hint or the error (at most one shows), and the character counter. */
 	get reasonDescribedBy(): string {
-		return this.reasonError ? 'cr-reject-reason-error cr-reject-reason-count' : 'cr-reject-reason-count';
+		if (this.reasonError) return 'cr-reject-reason-error cr-reject-reason-count';
+		return this.reasonHint ? 'cr-reject-reason-hint cr-reject-reason-count' : 'cr-reject-reason-count';
 	}
 
 	/**

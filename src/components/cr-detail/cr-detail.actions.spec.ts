@@ -8,6 +8,7 @@ import {
 	isActionBusy,
 	reconcileOutcome,
 	rejectReasonError,
+	rejectReasonHint,
 } from './cr-detail.actions';
 import { CrDetail } from '../../models/cr.models';
 
@@ -103,5 +104,17 @@ describe('reconcileOutcome', () => {
 			tone: 'info',
 			message: 'This change request was updated while your request was failing. It is now Rejected.',
 		});
+	});
+});
+
+describe('rejectReasonHint', () => {
+	it('hints while the reason is blank and untouched', () => {
+		expect(rejectReasonHint('', false)).toBe('Enter a reason to reject.');
+		expect(rejectReasonHint('  \n ', false)).toBe('Enter a reason to reject.');
+	});
+
+	it('gives no hint once there is text, or once the field was touched (the error takes over)', () => {
+		expect(rejectReasonHint('Too expensive', false)).toBeNull();
+		expect(rejectReasonHint('', true)).toBeNull();
 	});
 });

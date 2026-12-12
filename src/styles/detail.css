@@ -639,6 +639,10 @@ ins.cr-diff__field--changed {
 	color: var(--danger-fg);
 	font-weight: var(--weight-semibold);
 }
+.cr-actions__reason-hint {
+	color: var(--color-text-muted);
+	font-size: var(--text-sm);
+}
 .cr-actions__reason-error {
 	display: flex;
 	align-items: center;

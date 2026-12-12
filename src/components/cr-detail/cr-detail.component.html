@@ -212,6 +212,7 @@
 					</label>
 					<div class="cr-actions__reason-meta">
 						<p *ngIf="reasonError" id="cr-reject-reason-error" class="cr-actions__reason-error" role="alert">{{ reasonError }}</p>
+						<p *ngIf="reasonHint as hint" id="cr-reject-reason-hint" class="cr-actions__reason-hint">{{ hint }}</p>
 						<p
 							id="cr-reject-reason-count"
 							class="cr-actions__reason-count"

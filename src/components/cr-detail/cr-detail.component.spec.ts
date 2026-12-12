@@ -591,7 +591,7 @@ describe('CrDetailComponent rejection reason', () => {
 		const fixture = await render(users.approver, 'CR-1');
 		const counter = () => el(fixture).querySelector('#cr-reject-reason-count');
 		expect(text(counter())).toBe('0 / 500 characters');
-		expect(reasonBox(fixture).getAttribute('aria-describedby')).toBe('cr-reject-reason-count');
+		expect(reasonBox(fixture).getAttribute('aria-describedby')).toBe('cr-reject-reason-hint cr-reject-reason-count');
 
 		typeReason(fixture, 'x'.repeat(500));
 		expect(text(counter())).toBe('500 / 500 characters');
@@ -603,6 +603,34 @@ describe('CrDetailComponent rejection reason', () => {
 		expect(counter()?.classList).toContain('cr-actions__reason-count--over');
 		expect(rejectBtn(fixture).disabled).toBe(true);
 		expect(text(reasonError(fixture))).toBe('Keep the reason to 500 characters or fewer.');
+	});
+
+	it('explains why Reject is disabled with a neutral hint tied to the empty, untouched field', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		const hint = el(fixture).querySelector('.cr-actions__reason-hint');
+		expect(text(hint)).toBe('Enter a reason to reject.');
+		expect(hint?.id).toBe('cr-reject-reason-hint');
+		expect(hint?.getAttribute('role')).toBeNull(); // not an alert: nothing went wrong yet
+		expect(reasonBox(fixture).getAttribute('aria-describedby')).toContain('cr-reject-reason-hint');
+		expect(rejectBtn(fixture).disabled).toBe(true);
+		expect(reasonError(fixture)).toBeNull();
+	});
+
+	it('keeps the hint for a whitespace-only reason, and drops it once there is text', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		typeReason(fixture, '   ');
+		expect(el(fixture).querySelector('.cr-actions__reason-hint')).not.toBeNull();
+		typeReason(fixture, 'Too expensive');
+		expect(el(fixture).querySelector('.cr-actions__reason-hint')).toBeNull();
+		expect(reasonBox(fixture).getAttribute('aria-describedby')).toBe('cr-reject-reason-count');
+	});
+
+	it('replaces the hint with the error once a blank reason is blurred', async () => {
+		const fixture = await render(users.approver, 'CR-1');
+		blurReason(fixture);
+		expect(el(fixture).querySelector('.cr-actions__reason-hint')).toBeNull();
+		expect(text(reasonError(fixture))).toBe('Enter a reason for rejecting this change request.');
+		expect(reasonBox(fixture).getAttribute('aria-describedby')).toBe('cr-reject-reason-error cr-reject-reason-count');
 	});
 
 	it('clears the reason and its error state after a successful reject', async () => {
