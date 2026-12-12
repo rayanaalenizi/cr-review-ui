@@ -641,6 +641,56 @@ describe('CrListComponent Refresh', () => {
 		expect(document.activeElement).toBe(refreshBtn(fixture));
 	});
 
+	describe('focus after a slow Refresh (QA-020)', () => {
+		afterEach(() => {
+			jest.useRealTimers();
+		});
+
+		/** Focus Refresh and press it with a 3 s list call; while it is disabled, focus is on <body> as in a browser. */
+		async function startSlowRefresh(failNext = false): Promise<ComponentFixture<CrListComponent>> {
+			const fixture = await render(users.approver);
+			const api = TestBed.inject(CrApiService);
+			api.latencyMs = 3000;
+			api.failNext = failNext;
+			jest.useFakeTimers();
+			refreshBtn(fixture).focus();
+			refreshBtn(fixture).click();
+			// Chrome drops focus to <body> once the button is disabled; jsdom does not, so do it by hand.
+			refreshBtn(fixture).blur();
+			fixture.detectChanges();
+			expect(refreshBtn(fixture).disabled).toBe(true);
+			expect(document.activeElement).toBe(document.body);
+			return fixture;
+		}
+
+		it('puts focus back on Refresh once the slow load has rendered the rows', async () => {
+			const fixture = await startSlowRefresh();
+			await jest.advanceTimersByTimeAsync(3000);
+			fixture.detectChanges();
+			expect(el(fixture).querySelectorAll('.cr-list__row').length).toBe(3);
+			expect(refreshBtn(fixture).disabled).toBe(false);
+			expect(document.activeElement).toBe(refreshBtn(fixture));
+		});
+
+		it('moves focus to Retry when the slow load ends in the error state', async () => {
+			const fixture = await startSlowRefresh(true);
+			await jest.advanceTimersByTimeAsync(3000);
+			fixture.detectChanges();
+			const retry = el(fixture).querySelector('.cr-list__retry');
+			expect(retry).not.toBeNull();
+			expect(document.activeElement).toBe(retry);
+		});
+
+		it('leaves focus alone if the user moved to another control while it loaded', async () => {
+			const fixture = await startSlowRefresh();
+			const select = el(fixture).querySelector('.cr-list__filter') as HTMLSelectElement;
+			select.focus();
+			await jest.advanceTimersByTimeAsync(3000);
+			fixture.detectChanges();
+			expect(document.activeElement).toBe(select);
+		});
+	});
+
 	it('ignores a slower, older load that resolves after a newer one (stale response guard)', async () => {
 		const fixture = await render(users.approver);
 		const api = TestBed.inject(CrApiService);

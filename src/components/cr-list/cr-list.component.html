@@ -63,7 +63,7 @@
 		<p class="empty-state__title">Couldn't load change requests</p>
 		<p class="empty-state__text cr-list__error-detail">{{ state.error }}</p>
 		<p class="empty-state__text">Check your connection, then try again.</p>
-		<button type="button" class="cr-list__retry btn" (click)="retry()">Retry</button>
+		<button #retryBtn type="button" class="cr-list__retry btn" (click)="retry()">Retry</button>
 	</div>
 
 	<div *ngIf="state.status === 'empty'" class="cr-list__empty empty-state">
