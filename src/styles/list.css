@@ -156,7 +156,7 @@ td.cr-list__delta[data-sign='zero'] {
 }
 
 /*
- * ---------- A narrow list card: tighter cells; a long status label may wrap inside its pill ----------
+ * ---------- A narrow list card: tighter cells; pills stay on one line and the title column gives way ----------
  * A container query, not a media query: the card is narrow both on phones and in the 400px
  * column next to the detail pane, and what matters is the card's own width.
  */
@@ -184,10 +184,6 @@ td.cr-list__delta[data-sign='zero'] {
 	}
 	.cr-list__id {
 		font-size: var(--text-xs);
-	}
-	.cr-list__table .cr-status {
-		white-space: normal;
-		border-radius: var(--radius-md);
 	}
 	.cr-list__skeleton-row {
 		grid-template-columns: 2rem minmax(0, 1fr) 4rem 3.5rem;
