@@ -8,47 +8,60 @@
  * carry text, and usually an icon too.
  */
 :root {
-	/* Neutrals (cool gray). 500 and darker pass AA as text on white and on --gray-50. */
+	/*
+	 * Palette: deep navy, teal, magenta and amber. Neutrals are cool grays with a slight navy tint.
+	 * 500 and darker pass AA as text on white and on --gray-50.
+	 */
 	--gray-0: #ffffff;
-	--gray-25: #fbfcfd;
-	--gray-50: #f6f7f9;
-	--gray-100: #eef0f4;
-	--gray-200: #e2e6ec;
-	--gray-300: #cdd3dc;
-	--gray-400: #9aa3b0;
-	--gray-500: #5d6878;
-	--gray-600: #4a5463;
-	--gray-700: #343c48;
-	--gray-800: #1f2630;
-	--gray-900: #11161d;
+	--gray-25: #fafbfd;
+	--gray-50: #f5f7fa;
+	--gray-100: #eceff4;
+	--gray-200: #dfe4eb;
+	--gray-300: #c8cfda;
+	--gray-400: #949eaf;
+	--gray-500: #5a6579;
+	--gray-600: #465166;
+	--gray-700: #333e54;
+	--gray-800: #233049;
+	--gray-900: #1b2b48;
 
-	/* Brand (indigo): primary actions, selection, focus. */
-	--brand-50: #eef1ff;
-	--brand-100: #dfe4ff;
-	--brand-200: #c3ccff;
-	--brand-500: #4f5bd5;
-	--brand-600: #3f48c0;
-	--brand-700: #333a9e;
+	/* Navy: the app header and strong text. */
+	--navy-900: #1b2b48;
+	--navy-800: #263a5e;
+	--navy-200: #c9d3e3;
+
+	/* Brand (teal): primary actions, links, selection, focus. 600 and 700 carry white text at AA. */
+	--brand-50: #e8f4f3;
+	--brand-100: #d0eae8;
+	--brand-200: #9dd3cf;
+	--brand-300: #7fd1cc;
+	--brand-500: #0e7c7b;
+	--brand-600: #0b6e6d;
+	--brand-700: #085857;
+
+	/* Accents: magenta for danger, amber for highlights. Amber is a fill or a border, never text. */
+	--magenta-500: #b0254f;
+	--amber-400: #f5b21b;
 
 	/* Semantic tones: fg (text, AA on bg and on white), bg (tint), border. */
-	--success-fg: #146c3a;
-	--success-bg: #ecf8f0;
-	--success-border: #a9dfbd;
-	--success-solid: #1a7f45;
+	--success-fg: #17693f;
+	--success-bg: #eaf6ef;
+	--success-border: #a6d9bb;
+	--success-solid: #1d7f4b;
 
-	--warning-fg: #8a4a00;
-	--warning-bg: #fff6e6;
-	--warning-border: #f3cf8b;
+	--warning-fg: #74470a;
+	--warning-bg: #fff5d9;
+	--warning-border: #f2c75c;
 
-	--danger-fg: #b0261b;
-	--danger-bg: #fdf0ef;
-	--danger-border: #f4b8b2;
-	--danger-solid: #b42318;
-	--danger-solid-hover: #962015;
+	--danger-fg: #9e2147;
+	--danger-bg: #fcf0f3;
+	--danger-border: #efb7c8;
+	--danger-solid: var(--magenta-500);
+	--danger-solid-hover: #8e1c3f;
 
-	--info-fg: #1a55b8;
-	--info-bg: #eef5ff;
-	--info-border: #b6d1f7;
+	--info-fg: #24406e;
+	--info-bg: #edf1f8;
+	--info-border: #bfcbe0;
 
 	/* Status pill colors, one set per CR status. */
 	--status-draft-fg: var(--gray-700);
@@ -57,15 +70,15 @@
 	--status-submitted-fg: var(--info-fg);
 	--status-submitted-bg: var(--info-bg);
 	--status-submitted-border: var(--info-border);
-	--status-pending-fg: var(--warning-fg);
-	--status-pending-bg: var(--warning-bg);
-	--status-pending-border: var(--warning-border);
+	--status-pending-fg: #5f3b00;
+	--status-pending-bg: #fdeab5;
+	--status-pending-border: var(--amber-400);
 	--status-approved-fg: var(--success-fg);
 	--status-approved-bg: var(--success-bg);
 	--status-approved-border: var(--success-border);
-	--status-applied-fg: #5b2fa6;
-	--status-applied-bg: #f4effd;
-	--status-applied-border: #d5c4f3;
+	--status-applied-fg: var(--brand-700);
+	--status-applied-bg: var(--brand-50);
+	--status-applied-border: var(--brand-200);
 	--status-rejected-fg: var(--danger-fg);
 	--status-rejected-bg: var(--danger-bg);
 	--status-rejected-border: var(--danger-border);
@@ -73,10 +86,24 @@
 	--status-cancelled-bg: var(--gray-50);
 	--status-cancelled-border: var(--gray-300);
 
-	/* Money deltas: a cost increase reads warm, a decrease reads green. The sign is always in the text. */
-	--delta-up-fg: #a33a12;
+	/* Money deltas: a cost increase reads warm (amber), a decrease reads green. The sign is always in the text. */
+	--delta-up-fg: #8a4a00;
+	--delta-up-bg: var(--warning-bg);
+	--delta-up-border: var(--warning-border);
 	--delta-down-fg: var(--success-fg);
 	--delta-zero-fg: var(--gray-500);
+
+	/* Diff rows: a left bar per kind of change plus a faint row tint. */
+	--diff-added-bg: #f5fbf7;
+	--diff-removed-bg: #fdf6f8;
+	--diff-changed-accent: var(--amber-400);
+
+	/* App header: navy bar with white text; focus uses a light teal that shows on navy. */
+	--header-bg: var(--navy-900);
+	--header-border: var(--navy-800);
+	--header-fg: var(--gray-0);
+	--header-fg-muted: var(--navy-200);
+	--header-focus: var(--brand-300);
 
 	/* Surfaces and text roles. */
 	--color-bg: var(--gray-50);
@@ -106,9 +133,9 @@
 	--radius-pill: 999px;
 
 	/* Elevation. */
-	--shadow-sm: 0 1px 2px rgba(17, 22, 29, 0.06);
-	--shadow-md: 0 1px 2px rgba(17, 22, 29, 0.06), 0 4px 12px rgba(17, 22, 29, 0.06);
-	--shadow-lg: 0 2px 4px rgba(17, 22, 29, 0.06), 0 12px 32px rgba(17, 22, 29, 0.1);
+	--shadow-sm: 0 1px 2px rgba(27, 43, 72, 0.06);
+	--shadow-md: 0 1px 2px rgba(27, 43, 72, 0.06), 0 4px 12px rgba(27, 43, 72, 0.06);
+	--shadow-lg: 0 2px 4px rgba(27, 43, 72, 0.06), 0 12px 32px rgba(27, 43, 72, 0.1);
 
 	/* Type. System fonts only (no web-font dependency). */
 	--font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
