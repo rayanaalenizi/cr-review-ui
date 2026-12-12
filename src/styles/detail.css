@@ -496,8 +496,9 @@ ins.cr-diff__field--changed {
 	border-color: var(--danger-solid);
 	background: var(--danger-bg);
 }
+/* Applied matches its pill: a solid green dot (the pill's fill), not a ring like Approve. */
 .cr-timeline__entry[data-action='APPLY'] .cr-timeline__dot {
-	border-color: var(--status-applied-fg);
+	border-color: var(--status-applied-bg);
 	background: var(--status-applied-bg);
 }
 .cr-timeline__entry[data-action='SEND_FOR_APPROVAL'] .cr-timeline__dot,
