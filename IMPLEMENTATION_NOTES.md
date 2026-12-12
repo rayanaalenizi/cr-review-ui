@@ -86,7 +86,7 @@ Fail next request controls, so slow and failing calls can be shown without devto
   an action is in flight" use a 20 ms mock latency and short real waits; fast, but worth moving to fake timers.
 - Bug fixes come with tests that pin them. I checked the main ones by putting the bug back: diff
   comparing only `unitPrice` (11 tests fail), permission checking status only (11 fail), and an action
-  result after switching CR not reaching the list, QA-006 (2 fail). 170 tests pass in total.
+  result after switching CR not reaching the list, QA-006 (2 fail). 182 tests pass in total.
 - **Skipped:** no real screen reader (only the accessibility tree), the empty-org state is not reachable
   with the fixtures (covered only by a component test with a stubbed API), no end-to-end tests.
 
