@@ -198,7 +198,11 @@ td.cr-list__delta[data-sign='zero'] {
 	.cr-list__header {
 		padding: var(--space-3) var(--space-4);
 	}
-	.cr-list__tools,
+	/* The filter and Refresh get their own row under the heading, so "Pending approval (1)" is not cut off. */
+	.cr-list__tools {
+		flex: 1 1 100%;
+		min-width: 0;
+	}
 	.cr-list__filter-field,
 	.cr-list__filter {
 		flex: 1;
