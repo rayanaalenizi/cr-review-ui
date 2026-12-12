@@ -62,7 +62,8 @@
 		<button type="button" class="cr-list__clear-filter btn" (click)="clearFilter()">Clear filter</button>
 	</div>
 
-	<table *ngIf="state.status === 'loaded' && !isFilteredEmpty" class="cr-list__table">
+	<!-- Also shown under the filtered-empty message when the only row left is the selected one (kept visible). -->
+	<table *ngIf="state.status === 'loaded' && visibleRows.length" class="cr-list__table">
 		<thead>
 			<tr>
 				<th scope="col">ID</th>
@@ -82,13 +83,20 @@
 			>
 				<td class="cr-list__id">{{ cr.id }}</td>
 				<td class="cr-list__title">
-					<button type="button" class="cr-list__open" [attr.aria-current]="cr.id === selectedId ? 'true' : null">
+					<button
+						type="button"
+						class="cr-list__open"
+						[attr.aria-current]="cr.id === selectedId ? 'true' : null"
+						[attr.aria-describedby]="isOutsideFilter(cr) ? 'cr-list-off-filter-' + cr.id : null"
+					>
 						<!-- Codes such as "SKU-B" stay on one line; browsers would otherwise wrap after the hyphen. -->
 						<ng-container *ngFor="let part of cr.title | keepTogether"
 							><span *ngIf="part.keep; else plain" class="nowrap">{{ part.text }}</span
 							><ng-template #plain>{{ part.text }}</ng-template></ng-container
 						>
 					</button>
+					<!-- The selected row stays listed after its status changed under the filter; say why it is here. -->
+					<span *ngIf="isOutsideFilter(cr)" [id]="'cr-list-off-filter-' + cr.id" class="cr-list__off-filter">Doesn't match the filter</span>
 				</td>
 				<td>
 					<!-- One text run, so the pill reads "Pending approval" everywhere; a very narrow card

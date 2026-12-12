@@ -10,9 +10,23 @@ import { KeepTogetherPipe } from '../../common/keep-together';
 
 export type StatusFilter = CrStatus | 'ALL';
 
+/** Whether a row's status passes the filter; every row passes 'ALL'. */
+export function matchesFilter(row: CrSummary, filter: StatusFilter): boolean {
+	return filter === 'ALL' || row.status === filter;
+}
+
 /** Rows whose status matches `filter`; 'ALL' keeps every row. Pure, so it is unit-testable without TestBed. */
 export function filterByStatus(rows: readonly CrSummary[], filter: StatusFilter): CrSummary[] {
-	return filter === 'ALL' ? [...rows] : rows.filter((row) => row.status === filter);
+	return filter === 'ALL' ? [...rows] : rows.filter((row) => matchesFilter(row, filter));
+}
+
+/**
+ * Rows matching `filter`, plus the row with id `keepId` even when it no longer matches, in list
+ * order. Used so the CR the user is working on does not vanish from the list when its status
+ * changes under the active filter (approve CR-1 while filtered to "Pending approval"). Pure.
+ */
+export function filterKeeping(rows: readonly CrSummary[], filter: StatusFilter, keepId: string | null): CrSummary[] {
+	return rows.filter((row) => matchesFilter(row, filter) || row.id === keepId);
 }
 
 /** The list-row fields of a CR. A CrDetail is also a CrSummary, so this drops the detail-only fields (audit, line items). */
@@ -78,6 +92,13 @@ export class CrListComponent implements OnInit {
 	 */
 	private readonly updates = new Map<string, CrSummary>();
 
+	/**
+	 * Id of a row kept visible although it no longer matches the filter: the selected row, when its
+	 * status changed while it was on screen. Cleared whenever the user changes the filter, so the
+	 * filter then applies normally. It only counts while that row is still the selected one.
+	 */
+	private keptId: string | null = null;
+
 	constructor(private readonly api: CrApiService, private readonly session: SessionService) {}
 
 	ngOnInit(): void {
@@ -85,6 +106,7 @@ export class CrListComponent implements OnInit {
 	}
 
 	async load(): Promise<void> {
+		this.keepSelectedIfVisible();
 		this.state = loading();
 		try {
 			let rows = await this.api.listChangeRequests(this.session.user);
@@ -109,6 +131,7 @@ export class CrListComponent implements OnInit {
 		const update = toSummary(cr);
 		this.updates.set(update.id, update);
 		if (this.state.status === 'loaded') {
+			this.keepSelectedIfVisible();
 			this.state = { status: 'loaded', data: mergeUpdate(this.state.data ?? [], update) };
 		}
 	}
@@ -116,22 +139,47 @@ export class CrListComponent implements OnInit {
 	onFilterChange(value: string): void {
 		// The select only offers known statuses; anything else falls back to showing everything.
 		this.statusFilter = this.statuses.includes(value as StatusFilter) ? (value as StatusFilter) : 'ALL';
+		this.keptId = null; // a new filter applies to every row, the selected one included
 	}
 
 	/** Show every row again. The Clear filter button disappears, so focus moves to the status select it reset. */
 	clearFilter(): void {
 		this.statusFilter = 'ALL';
+		this.keptId = null;
 		this.statusSelect?.nativeElement.focus();
 	}
 
-	/** Rows to render, after applying the active status filter. */
+	/**
+	 * Rows to render: those matching the active status filter, plus the selected row if it was on
+	 * screen when its status changed (see keptId).
+	 */
 	get visibleRows(): CrSummary[] {
-		return filterByStatus(this.state.data ?? [], this.statusFilter);
+		const keepId = this.keptId !== null && this.keptId === this.selectedId ? this.keptId : null;
+		return filterKeeping(this.state.data ?? [], this.statusFilter, keepId);
 	}
 
-	/** Loaded rows exist, but none match the active filter (distinct from an org with no CRs at all). */
+	/** A visible row that is only shown because it is selected: it gets a "Doesn't match the filter" note. */
+	isOutsideFilter(row: CrSummary): boolean {
+		return !matchesFilter(row, this.statusFilter);
+	}
+
+	/**
+	 * Loaded rows exist, but none match the active filter (distinct from an org with no CRs at all).
+	 * A kept selected row does not count as a match: the message still says nothing matches.
+	 */
 	get isFilteredEmpty(): boolean {
-		return this.state.status === 'loaded' && this.visibleRows.length === 0;
+		return this.state.status === 'loaded' && !this.visibleRows.some((row) => matchesFilter(row, this.statusFilter));
+	}
+
+	/**
+	 * Before rows change (an update or a reload): if the selected row is on screen now, remember to
+	 * keep it there even if its new status no longer matches the filter. A selected row that the
+	 * filter already hides stays hidden.
+	 */
+	private keepSelectedIfVisible(): void {
+		if (this.selectedId !== null && this.visibleRows.some((row) => row.id === this.selectedId)) {
+			this.keptId = this.selectedId;
+		}
 	}
 
 	/** Signed, currency-formatted delta for a row, e.g. +USD 500.00. */

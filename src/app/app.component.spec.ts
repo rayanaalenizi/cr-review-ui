@@ -107,7 +107,7 @@ describe('AppComponent list refresh after an action', () => {
 		expect(listSpy).not.toHaveBeenCalled();
 	});
 
-	it('keeps the status filter applied: an approved CR leaves the Pending approval view', async () => {
+	it('keeps the status filter applied, but keeps the approved, selected CR listed with a note', async () => {
 		const fixture = await renderShell();
 		chooseStatus(fixture, 'PENDING_APPROVAL');
 		expect(listRow(fixture, 'CR-1')).toBeDefined();
@@ -115,11 +115,15 @@ describe('AppComponent list refresh after an action', () => {
 		await approve(fixture);
 
 		expect((el(fixture).querySelector('.cr-list__filter') as HTMLSelectElement).value).toBe('PENDING_APPROVAL');
-		expect(listRow(fixture, 'CR-1')).toBeUndefined();
+		const row = listRow(fixture, 'CR-1');
+		expect(row?.classList).toContain('cr-list__row--selected');
+		expect(row?.querySelector('.cr-list__off-filter')?.textContent?.trim()).toBe("Doesn't match the filter");
 		expect(el(fixture).querySelector('.cr-list__filtered-empty')?.textContent).toContain('Pending approval');
 
 		chooseStatus(fixture, 'APPROVED');
-		expect(listRow(fixture, 'CR-1')).toBeDefined();
+		expect(listRow(fixture, 'CR-1')?.querySelector('.cr-list__off-filter')).toBeNull();
+		chooseStatus(fixture, 'PENDING_APPROVAL');
+		expect(listRow(fixture, 'CR-1')).toBeUndefined(); // a newly chosen filter applies normally
 	});
 
 	it('also updates the row when the approve call failed but the re-read shows it was applied', async () => {

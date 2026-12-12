@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { CrListComponent, filterByStatus, mergeUpdate } from './cr-list.component';
+import { CrListComponent, filterByStatus, filterKeeping, matchesFilter, mergeUpdate } from './cr-list.component';
 import { SessionService } from '../../session/session.service';
 import { CrApiService } from '../../api/cr-api.service';
 import { details, summaries, users } from '../../api/fixtures';
@@ -57,6 +57,114 @@ describe('filterByStatus', () => {
 
 	it('returns no rows when nothing matches', () => {
 		expect(filterByStatus(rows, 'REJECTED')).toEqual([]);
+	});
+});
+
+describe('filterKeeping', () => {
+	const rows = summaries.filter((s) => s.orgCode === 'org-alpha');
+
+	it('keeps the given row even when its status does not match, in list order', () => {
+		expect(filterKeeping(rows, 'DRAFT', 'CR-1').map((r) => r.id)).toEqual(['CR-1', 'CR-3']);
+	});
+
+	it('behaves like filterByStatus when there is no row to keep, or it already matches', () => {
+		expect(filterKeeping(rows, 'DRAFT', null).map((r) => r.id)).toEqual(['CR-3']);
+		expect(filterKeeping(rows, 'DRAFT', 'CR-3').map((r) => r.id)).toEqual(['CR-3']);
+		expect(filterKeeping(rows, 'ALL', 'CR-2').map((r) => r.id)).toEqual(['CR-1', 'CR-2', 'CR-3']);
+	});
+
+	it('ignores an id that is not in the rows', () => {
+		expect(filterKeeping(rows, 'REJECTED', 'CR-404')).toEqual([]);
+	});
+});
+
+describe('matchesFilter', () => {
+	it('matches every row for ALL and only the same status otherwise', () => {
+		expect(matchesFilter(summaries[0], 'ALL')).toBe(true);
+		expect(matchesFilter(summaries[0], 'PENDING_APPROVAL')).toBe(true);
+		expect(matchesFilter(summaries[0], 'APPROVED')).toBe(false);
+	});
+});
+
+describe('CrListComponent keeps the selected row visible when its status leaves the filter', () => {
+	const el = (fixture: ComponentFixture<CrListComponent>): HTMLElement => fixture.nativeElement;
+	const renderedIds = (fixture: ComponentFixture<CrListComponent>): string[] =>
+		Array.from(el(fixture).querySelectorAll('.cr-list__row')).map((row) => (row.querySelector('td')?.textContent ?? '').trim());
+	const chooseStatus = (fixture: ComponentFixture<CrListComponent>, status: string): void => {
+		const select = el(fixture).querySelector('.cr-list__filter') as HTMLSelectElement;
+		select.value = status;
+		select.dispatchEvent(new Event('change'));
+		fixture.detectChanges();
+	};
+	const approvedCr1 = { ...details['CR-1'], status: 'APPROVED' as const, updatedAt: '2026-04-01T00:00:00.000Z' };
+
+	/** Filtered to Pending approval with CR-1 selected, then CR-1 is approved. */
+	async function approveWhileFiltered(): Promise<ComponentFixture<CrListComponent>> {
+		const fixture = await render(users.approver);
+		fixture.componentInstance.selectedId = 'CR-1';
+		chooseStatus(fixture, 'PENDING_APPROVAL');
+		fixture.componentInstance.applyUpdate(approvedCr1);
+		fixture.detectChanges();
+		return fixture;
+	}
+
+	it('keeps the approved CR-1 listed, selected, with a "Doesn\'t match the filter" note tied to its button', async () => {
+		const fixture = await approveWhileFiltered();
+		expect(renderedIds(fixture)).toEqual(['CR-1']);
+		const row = el(fixture).querySelector('.cr-list__row') as HTMLElement;
+		expect(row.classList).toContain('cr-list__row--selected');
+		expect(row.querySelector('.cr-status')?.textContent?.trim()).toBe('Approved');
+		const note = row.querySelector('.cr-list__off-filter');
+		expect(note?.textContent?.trim()).toBe("Doesn't match the filter");
+		expect(row.querySelector('.cr-list__open')?.getAttribute('aria-describedby')).toBe(note?.id);
+	});
+
+	it('still says nothing matches the filter, above the kept row', async () => {
+		const fixture = await approveWhileFiltered();
+		expect(el(fixture).querySelector('.cr-list__filtered-empty')?.textContent).toContain('“Pending approval”');
+		expect(el(fixture).querySelector('.cr-list__table')).not.toBeNull();
+	});
+
+	it('shows no note on rows that match the filter', async () => {
+		const fixture = await render(users.approver);
+		fixture.componentInstance.selectedId = 'CR-1';
+		chooseStatus(fixture, 'PENDING_APPROVAL');
+		expect(el(fixture).querySelector('.cr-list__off-filter')).toBeNull();
+		expect(el(fixture).querySelector('.cr-list__open')?.getAttribute('aria-describedby')).toBeNull();
+	});
+
+	it('drops the kept row once the selection is cleared', async () => {
+		const fixture = await approveWhileFiltered();
+		fixture.componentInstance.selectedId = null;
+		fixture.detectChanges();
+		expect(renderedIds(fixture)).toEqual([]);
+		expect(el(fixture).querySelector('.cr-list__table')).toBeNull();
+	});
+
+	it('applies a newly chosen filter normally, the selected row included', async () => {
+		const fixture = await approveWhileFiltered();
+		chooseStatus(fixture, 'DRAFT');
+		expect(renderedIds(fixture)).toEqual(['CR-3']);
+		chooseStatus(fixture, 'PENDING_APPROVAL');
+		expect(renderedIds(fixture)).toEqual([]);
+	});
+
+	it('does not bring back a selected row that the filter already hid', async () => {
+		const fixture = await render(users.approver);
+		fixture.componentInstance.selectedId = 'CR-1';
+		chooseStatus(fixture, 'DRAFT'); // CR-1 hidden while still selected
+		fixture.componentInstance.applyUpdate(approvedCr1);
+		fixture.detectChanges();
+		expect(renderedIds(fixture)).toEqual(['CR-3']);
+	});
+
+	it('keeps other rows that leave the filter hidden', async () => {
+		const fixture = await render(users.approver);
+		fixture.componentInstance.selectedId = 'CR-3';
+		chooseStatus(fixture, 'PENDING_APPROVAL');
+		fixture.componentInstance.applyUpdate(approvedCr1); // CR-1 is not the selected row
+		fixture.detectChanges();
+		expect(renderedIds(fixture)).toEqual([]);
 	});
 });
 
