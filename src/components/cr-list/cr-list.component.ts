@@ -6,6 +6,7 @@ import { CrStatus, CrSummary } from '../../models/cr.models';
 import { idle, loading, ViewState } from '../../common/view-state';
 import { deltaSign, formatSignedMoney } from '../../common/money.util';
 import { statusLabel, statusLabelParts } from '../../common/status';
+import { KeepTogetherPipe } from '../../common/keep-together';
 
 export type StatusFilter = CrStatus | 'ALL';
 
@@ -48,7 +49,7 @@ export function filterLabel(filter: StatusFilter): string {
 @Component({
 	selector: 'app-cr-list',
 	standalone: true,
-	imports: [CommonModule],
+	imports: [CommonModule, KeepTogetherPipe],
 	templateUrl: './cr-list.component.html',
 })
 export class CrListComponent implements OnInit {
