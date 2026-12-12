@@ -4,7 +4,6 @@
 	position: relative;
 	border-bottom: 1px solid var(--header-border);
 	background: var(--header-bg);
-	box-shadow: var(--shadow-sm);
 }
 .app-header__bar {
 	display: flex;
@@ -16,8 +15,6 @@
 	margin: 0 auto;
 	padding: var(--space-3) var(--space-6);
 	color: var(--header-fg);
-	/* The teal focus ring is too dark on navy: a light teal keeps keyboard focus visible here. */
-	--color-focus: var(--header-focus);
 }
 .app-header__brand {
 	display: flex;
@@ -130,7 +127,9 @@
 	display: block;
 	min-width: 0;
 }
+/* Also an .empty-state: restore its flex column, which .app-layout__detail's display: block overrode. */
 .app-no-selection {
+	display: flex;
 	min-height: 20rem;
 	justify-content: center;
 }

@@ -9,59 +9,55 @@
  */
 :root {
 	/*
-	 * Palette: deep navy, teal, magenta and amber. Neutrals are cool grays with a slight navy tint.
-	 * 500 and darker pass AA as text on white and on --gray-50.
+	 * Palette: warm and soft. Warm off-white page, white cards, warm grays, one green for actions and
+	 * selection, a brick red for danger and a little terracotta as an accent. Sand tints mark what
+	 * needs attention (pending, changed values) instead of a bright yellow.
+	 * Gray 500 and darker pass AA as text on white and on the page background; 400 passes 3:1 for
+	 * non-text UI (rings, arrows, borders that carry meaning).
 	 */
 	--gray-0: #ffffff;
-	--gray-25: #fafbfd;
-	--gray-50: #f5f7fa;
-	--gray-100: #eceff4;
-	--gray-200: #dfe4eb;
-	--gray-300: #c8cfda;
-	--gray-400: #949eaf;
-	--gray-500: #5a6579;
-	--gray-600: #465166;
-	--gray-700: #333e54;
-	--gray-800: #233049;
-	--gray-900: #1b2b48;
+	--gray-25: #fdfcfa;
+	--gray-50: #faf8f5;
+	--gray-100: #f3efea;
+	--gray-200: #ece7e1;
+	--gray-300: #ddd5cc;
+	--gray-400: #8f857b;
+	--gray-500: #6b6259;
+	--gray-600: #564e47;
+	--gray-700: #443d37;
+	--gray-800: #2b2622;
+	--gray-900: #1f1b18;
 
-	/* Navy: the app header and strong text. */
-	--navy-900: #1b2b48;
-	--navy-800: #263a5e;
-	--navy-200: #c9d3e3;
+	/* Brand (green): primary actions, links, selection, focus. 500 and darker carry white text at AA. */
+	--brand-50: #eef6f1;
+	--brand-100: #d6e9de;
+	--brand-200: #609680;
+	--brand-500: #2f7d5b;
+	--brand-600: #256849;
+	--brand-700: #1d563c;
 
-	/* Brand (teal): primary actions, links, selection, focus. 600 and 700 carry white text at AA. */
-	--brand-50: #e8f4f3;
-	--brand-100: #d0eae8;
-	--brand-200: #9dd3cf;
-	--brand-300: #7fd1cc;
-	--brand-500: #0e7c7b;
-	--brand-600: #0b6e6d;
-	--brand-700: #085857;
-
-	/* Accents: magenta for danger, amber for highlights. Amber is a fill or a border, never text. */
-	--magenta-500: #b0254f;
-	--amber-400: #f5b21b;
+	/* Accent: terracotta, used sparingly (changed-row bar, cost-increase border). Never body text. */
+	--terracotta-500: #c96a3d;
 
 	/* Semantic tones: fg (text, AA on bg and on white), bg (tint), border. */
-	--success-fg: #17693f;
-	--success-bg: #eaf6ef;
-	--success-border: #a6d9bb;
-	--success-solid: #1d7f4b;
+	--success-fg: var(--brand-700);
+	--success-bg: var(--brand-50);
+	--success-border: #b5d6c4;
+	--success-solid: var(--brand-500);
 
-	--warning-fg: #74470a;
-	--warning-bg: #fff5d9;
-	--warning-border: #f2c75c;
+	--warning-fg: #6a4a1e;
+	--warning-bg: #f8f0e1;
+	--warning-border: #dcc193;
 
-	--danger-fg: #9e2147;
-	--danger-bg: #fcf0f3;
-	--danger-border: #efb7c8;
-	--danger-solid: var(--magenta-500);
-	--danger-solid-hover: #8e1c3f;
+	--danger-fg: #983a2c;
+	--danger-bg: #fbf1ee;
+	--danger-border: #e6c2b8;
+	--danger-solid: #a5422f;
+	--danger-solid-hover: #8a3626;
 
-	--info-fg: #24406e;
-	--info-bg: #edf1f8;
-	--info-border: #bfcbe0;
+	--info-fg: #435366;
+	--info-bg: #f0f2f5;
+	--info-border: #cdd4dd;
 
 	/* Status pill colors, one set per CR status. */
 	--status-draft-fg: var(--gray-700);
@@ -70,15 +66,17 @@
 	--status-submitted-fg: var(--info-fg);
 	--status-submitted-bg: var(--info-bg);
 	--status-submitted-border: var(--info-border);
-	--status-pending-fg: #5f3b00;
-	--status-pending-bg: #fdeab5;
-	--status-pending-border: var(--amber-400);
+	--status-pending-fg: #64441a;
+	--status-pending-bg: #f5e8cf;
+	--status-pending-border: #d4b47c;
 	--status-approved-fg: var(--success-fg);
 	--status-approved-bg: var(--success-bg);
 	--status-approved-border: var(--success-border);
-	--status-applied-fg: var(--brand-700);
-	--status-applied-bg: var(--brand-50);
-	--status-applied-border: var(--brand-200);
+	/* Applied is the final state: a solid green pill with white text, so it never reads like the
+	   light "Approved" tint next to it, even without color vision. */
+	--status-applied-fg: var(--gray-0);
+	--status-applied-bg: var(--brand-600);
+	--status-applied-border: var(--brand-600);
 	--status-rejected-fg: var(--danger-fg);
 	--status-rejected-bg: var(--danger-bg);
 	--status-rejected-border: var(--danger-border);
@@ -86,24 +84,23 @@
 	--status-cancelled-bg: var(--gray-50);
 	--status-cancelled-border: var(--gray-300);
 
-	/* Money deltas: a cost increase reads warm (amber), a decrease reads green. The sign is always in the text. */
-	--delta-up-fg: #8a4a00;
-	--delta-up-bg: var(--warning-bg);
-	--delta-up-border: var(--warning-border);
+	/* Money deltas: a cost increase reads warm (terracotta tint), a decrease reads green. The sign is always in the text. */
+	--delta-up-fg: #8c4426;
+	--delta-up-bg: #fbefe7;
+	--delta-up-border: #e8c2ab;
 	--delta-down-fg: var(--success-fg);
 	--delta-zero-fg: var(--gray-500);
 
-	/* Diff rows: a left bar per kind of change plus a faint row tint. */
-	--diff-added-bg: #f5fbf7;
-	--diff-removed-bg: #fdf6f8;
-	--diff-changed-accent: var(--amber-400);
+	/* Diff rows: a left bar per kind of change plus a very soft row tint. */
+	--diff-added-bg: #f5faf7;
+	--diff-removed-bg: #fcf6f4;
+	--diff-changed-accent: var(--terracotta-500);
 
-	/* App header: navy bar with white text; focus uses a light teal that shows on navy. */
-	--header-bg: var(--navy-900);
-	--header-border: var(--navy-800);
-	--header-fg: var(--gray-0);
-	--header-fg-muted: var(--navy-200);
-	--header-focus: var(--brand-300);
+	/* App header: a light bar with a hairline border, same text and focus ring as the page. */
+	--header-bg: var(--gray-0);
+	--header-border: var(--gray-200);
+	--header-fg: var(--gray-800);
+	--header-fg-muted: var(--gray-500);
 
 	/* Surfaces and text roles. */
 	--color-bg: var(--gray-50);
@@ -129,13 +126,13 @@
 	/* Radius. */
 	--radius-sm: 4px;
 	--radius-md: 8px;
-	--radius-lg: 12px;
+	--radius-lg: 14px;
 	--radius-pill: 999px;
 
-	/* Elevation. */
-	--shadow-sm: 0 1px 2px rgba(27, 43, 72, 0.06);
-	--shadow-md: 0 1px 2px rgba(27, 43, 72, 0.06), 0 4px 12px rgba(27, 43, 72, 0.06);
-	--shadow-lg: 0 2px 4px rgba(27, 43, 72, 0.06), 0 12px 32px rgba(27, 43, 72, 0.1);
+	/* Elevation: soft shadows tinted warm brown instead of gray-blue. */
+	--shadow-sm: 0 1px 2px rgba(74, 52, 36, 0.05), 0 2px 6px rgba(74, 52, 36, 0.04);
+	--shadow-md: 0 1px 2px rgba(74, 52, 36, 0.05), 0 6px 16px rgba(74, 52, 36, 0.06);
+	--shadow-lg: 0 2px 4px rgba(74, 52, 36, 0.05), 0 14px 36px rgba(74, 52, 36, 0.09);
 
 	/* Type. System fonts only (no web-font dependency). */
 	--font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
