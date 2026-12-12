@@ -12,7 +12,7 @@ import {
 import { SessionService } from '../../session/session.service';
 import { CrApiService } from '../../api/cr-api.service';
 import { details, summaries, users } from '../../api/fixtures';
-import { ReqUser } from '../../models/cr.models';
+import { CrSummary, ReqUser } from '../../models/cr.models';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -570,5 +570,96 @@ describe('CrListComponent filter counts', () => {
 		fixture.componentInstance.applyUpdate({ ...details['CR-1'], status: 'APPROVED', updatedAt: '2026-04-01T00:00:00.000Z' });
 		fixture.detectChanges();
 		expect(select.value).toBe('PENDING_APPROVAL');
+	});
+});
+
+describe('CrListComponent Refresh', () => {
+	const el = (fixture: ComponentFixture<CrListComponent>): HTMLElement => fixture.nativeElement;
+	const refreshBtn = (fixture: ComponentFixture<CrListComponent>) =>
+		el(fixture).querySelector('button[aria-label="Refresh change requests"]') as HTMLButtonElement;
+
+	it('is a real button named "Refresh change requests"', async () => {
+		const fixture = await render(users.approver);
+		expect(refreshBtn(fixture).type).toBe('button');
+		expect(refreshBtn(fixture).textContent?.trim()).toBe('Refresh');
+		expect(refreshBtn(fixture).disabled).toBe(false);
+	});
+
+	it('reloads the list through the loading state, keeping the selection and the filter', async () => {
+		const fixture = await render(users.approver);
+		fixture.componentInstance.selectedId = 'CR-2';
+		const select = el(fixture).querySelector('.cr-list__filter') as HTMLSelectElement;
+		select.value = 'APPLIED';
+		select.dispatchEvent(new Event('change'));
+		fixture.detectChanges();
+		const listSpy = jest.spyOn(TestBed.inject(CrApiService), 'listChangeRequests');
+
+		refreshBtn(fixture).click();
+		fixture.detectChanges();
+		expect(listSpy).toHaveBeenCalledTimes(1);
+		expect(el(fixture).querySelector('.cr-list__loading')).not.toBeNull();
+		expect(refreshBtn(fixture).disabled).toBe(true);
+
+		await flush();
+		fixture.detectChanges();
+		const rows = Array.from(el(fixture).querySelectorAll('.cr-list__row'));
+		expect(rows.map((r) => r.querySelector('td')?.textContent?.trim())).toEqual(['CR-2']);
+		expect(rows[0].classList).toContain('cr-list__row--selected');
+		expect(select.value).toBe('APPLIED');
+		expect(refreshBtn(fixture).disabled).toBe(false);
+	});
+
+	it('does not start a second load while one is in flight', async () => {
+		const fixture = await render(users.approver);
+		const listSpy = jest.spyOn(TestBed.inject(CrApiService), 'listChangeRequests');
+		const first = fixture.componentInstance.refresh();
+		const second = fixture.componentInstance.refresh(); // a double click, or a direct call
+		await Promise.all([first, second]);
+		expect(listSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('shows the error state when the refresh fails, and Retry recovers', async () => {
+		const fixture = await render(users.approver);
+		TestBed.inject(CrApiService).failNext = true;
+		refreshBtn(fixture).click();
+		await flush();
+		fixture.detectChanges();
+		expect(el(fixture).querySelector('.cr-list__error')?.textContent).toContain('Network error');
+		expect(refreshBtn(fixture).disabled).toBe(false);
+
+		(el(fixture).querySelector('.cr-list__retry') as HTMLButtonElement).click();
+		await flush();
+		fixture.detectChanges();
+		expect(el(fixture).querySelectorAll('.cr-list__row').length).toBe(3);
+	});
+
+	it('puts keyboard focus back on Refresh after it reloads, if focus was lost', async () => {
+		const fixture = await render(users.approver);
+		(document.activeElement as HTMLElement | null)?.blur(); // a disabled button drops focus to <body> in browsers
+		await fixture.componentInstance.refresh();
+		fixture.detectChanges();
+		expect(document.activeElement).toBe(refreshBtn(fixture));
+	});
+
+	it('ignores a slower, older load that resolves after a newer one (stale response guard)', async () => {
+		const fixture = await render(users.approver);
+		const api = TestBed.inject(CrApiService);
+		let resolveOld: (rows: CrSummary[]) => void = () => undefined;
+		const oldRows = summaries.filter((s) => s.orgCode === 'org-alpha');
+		jest
+			.spyOn(api, 'listChangeRequests')
+			.mockImplementationOnce(() => new Promise<CrSummary[]>((resolve) => (resolveOld = resolve)))
+			.mockResolvedValueOnce([oldRows[0]]);
+
+		const older = fixture.componentInstance.load();
+		const newer = fixture.componentInstance.load();
+		await newer;
+		resolveOld(oldRows); // the older response arrives last
+		await older;
+		fixture.detectChanges();
+
+		expect(Array.from(el(fixture).querySelectorAll('.cr-list__row')).map((r) => r.querySelector('td')?.textContent?.trim())).toEqual([
+			'CR-1',
+		]);
 	});
 });

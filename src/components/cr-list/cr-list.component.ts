@@ -120,6 +120,7 @@ export class CrListComponent implements OnInit {
 	/** Focus targets that always stay rendered, so focus never falls back to <body> when a button disappears. */
 	@ViewChild('heading', { static: true }) private heading?: ElementRef<HTMLElement>;
 	@ViewChild('statusSelect', { static: true }) private statusSelect?: ElementRef<HTMLSelectElement>;
+	@ViewChild('refreshBtn', { static: true }) private refreshBtn?: ElementRef<HTMLButtonElement>;
 
 	/**
 	 * Every update received from the detail pane, by id. A list load that started before an action
@@ -134,6 +135,9 @@ export class CrListComponent implements OnInit {
 	 */
 	private keptId: string | null = null;
 
+	/** Incremented by every load(); a response is applied only if no newer load started since. */
+	private loadSeq = 0;
+
 	constructor(private readonly api: CrApiService, private readonly session: SessionService) {}
 
 	ngOnInit(): void {
@@ -141,15 +145,36 @@ export class CrListComponent implements OnInit {
 	}
 
 	async load(): Promise<void> {
+		const seq = ++this.loadSeq;
 		this.keepSelectedIfVisible();
 		this.setState(loading());
 		try {
 			let rows = await this.api.listChangeRequests(this.session.user);
+			if (seq !== this.loadSeq) return; // a newer load started while this one was in flight
 			this.updates.forEach((update) => (rows = mergeUpdate(rows, update)));
 			this.setState({ status: rows.length ? 'loaded' : 'empty', data: rows });
 		} catch (err) {
+			if (seq !== this.loadSeq) return;
 			this.setState({ status: 'error', data: null, error: (err as Error).message });
 		}
+	}
+
+	/** The list is loading: Refresh is disabled until it settles. */
+	get isLoading(): boolean {
+		return this.state.status === 'loading';
+	}
+
+	/**
+	 * Reload the list from the header's Refresh button. The selection (an input from the shell) and
+	 * the filter are untouched. The button is disabled while loading, which drops keyboard focus to
+	 * the page in a browser, so focus goes back to it once the load settles, unless the user moved on.
+	 */
+	async refresh(): Promise<void> {
+		if (this.isLoading) return; // also guarded here, not only by the disabled button
+		await this.load();
+		const button = this.refreshBtn?.nativeElement;
+		const active = button?.ownerDocument.activeElement;
+		if (button && (!active || active === button.ownerDocument.body)) button.focus();
 	}
 
 	/** Retry from the error state. The Retry button is about to disappear, so focus moves to the list heading first. */
