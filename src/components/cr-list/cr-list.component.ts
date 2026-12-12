@@ -5,7 +5,7 @@ import { SessionService } from '../../session/session.service';
 import { CrStatus, CrSummary } from '../../models/cr.models';
 import { idle, loading, ViewState } from '../../common/view-state';
 import { deltaSign, formatSignedMoney } from '../../common/money.util';
-import { statusLabel } from '../../common/status';
+import { statusLabel, statusLabelParts } from '../../common/status';
 
 export type StatusFilter = CrStatus | 'ALL';
 
@@ -59,8 +59,8 @@ export class CrListComponent implements OnInit {
 	state: ViewState<CrSummary[]> = idle();
 	statusFilter: StatusFilter = 'ALL';
 	readonly statuses: StatusFilter[] = ['ALL', 'DRAFT', 'SUBMITTED', 'PENDING_APPROVAL', 'APPROVED', 'APPLIED', 'REJECTED', 'CANCELLED'];
-	/** Shared with the template: 'PENDING_APPROVAL' -> 'Pending approval'. */
-	readonly statusLabel = statusLabel;
+	/** The pill label ('Pending approval') split after its first word, so a very narrow card can show just "Pending". */
+	readonly statusParts = statusLabelParts;
 	readonly filterLabel = filterLabel;
 	/** 'up' | 'down' | 'zero' for a row's delta: drives its tint (the sign is in the text too). */
 	readonly deltaSign = deltaSign;
