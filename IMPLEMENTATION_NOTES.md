@@ -115,8 +115,6 @@ Other assumptions:
 
 ## 6. Where I used AI
 
-> TODO(candidate): review and rewrite in your own words before submitting.
-
 I used Claude Code as a pair programmer, organized as agents: one for implementation and tests, one
 for reviewing the API and async behavior, and one that tested the running app in the browser and filed
 issues. I made the decisions (D1-D8), reviewed every change, ran the checks myself, and can explain and
