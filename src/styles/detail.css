@@ -122,8 +122,8 @@
 	font-size: var(--text-lg);
 }
 .cr-stat--delta[data-sign='up'] {
-	border-color: #f1c7b3;
-	background: #fdf3ee;
+	border-color: var(--delta-up-border);
+	background: var(--delta-up-bg);
 	color: var(--delta-up-fg);
 }
 .cr-stat--delta[data-sign='down'] {
@@ -210,16 +210,16 @@
 	--row-accent: var(--danger-solid);
 }
 .cr-diff__row[data-kind='changed'] {
-	--row-accent: #d08a1e;
+	--row-accent: var(--diff-changed-accent);
 }
 .cr-diff__row td:first-child {
 	box-shadow: inset 3px 0 0 var(--row-accent);
 }
 .cr-diff__row[data-kind='added'] {
-	background: #f6fcf8;
+	background: var(--diff-added-bg);
 }
 .cr-diff__row[data-kind='removed'] {
-	background: #fefafa;
+	background: var(--diff-removed-bg);
 }
 .cr-diff__row[data-kind='unchanged'] {
 	color: var(--color-text-muted);
